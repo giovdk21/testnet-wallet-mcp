@@ -143,6 +143,10 @@ func depositDetails(c chains.Chain, address string) (uri, instructions string) {
 		return "ethereum:" + address, instructions
 	case chains.IDZEC:
 		return "zcash:" + address, instructions // ZIP-321 payment URI scheme
+	case chains.IDLTC:
+		return "litecoin:" + address, instructions
+	case chains.IDDOGE:
+		return "dogecoin:" + address, instructions
 	default:
 		return address, instructions
 	}

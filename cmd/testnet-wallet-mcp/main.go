@@ -1,7 +1,7 @@
 // Command testnet-wallet-mcp runs a local MCP server that exposes a simple
 // testnet-only crypto wallet (Bitcoin testnet3/testnet4/signet, Ethereum
-// Hoodi / Sepolia / Base Sepolia, Solana testnet, Zcash testnet) to AI agents
-// over stdio.
+// Hoodi / Sepolia / Base Sepolia, Solana testnet, Zcash testnet, Litecoin
+// testnet, Dogecoin testnet) to AI agents over stdio.
 //
 // Subcommands:
 //
@@ -27,7 +27,9 @@ import (
 	"github.com/giovdk21/testnet-wallet-mcp/internal/chains"
 	// Chain packages register themselves in the default registry via init().
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/bitcoin"
+	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/dogecoin"
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/ethereum"
+	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/litecoin"
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/solana"
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/zcash"
 	walletmcp "github.com/giovdk21/testnet-wallet-mcp/internal/mcp"
@@ -107,6 +109,10 @@ func runServe(args []string) int {
 		"Solana cluster JSON-RPC endpoint (env SOL_RPC_URL; use https://api.devnet.solana.com for devnet)")
 	zecAPIURL := flags.String("zec-api-url", envOr("ZEC_API_URL", "https://api.testnet.zecblock.com/v1"),
 		"Zcash testnet explorer API base (env ZEC_API_URL)")
+	ltcAPIURL := flags.String("ltc-api-url", envOr("LTC_API_URL", "https://sochain.com/api/v3"),
+		"Litecoin testnet API base (env LTC_API_URL)")
+	dogeAPIURL := flags.String("doge-api-url", envOr("DOGE_API_URL", "https://doge-electrs-testnet-demo.qed.me"),
+		"Dogecoin testnet API base (env DOGE_API_URL)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -124,6 +130,8 @@ func runServe(args []string) int {
 		ETHSepoliaHistoryAPI:   *ethSepoliaHistoryAPI,
 		BaseSepoliaRPCURL:      *baseSepoliaRPCURL,
 		BaseSepoliaExplorerAPI: *baseSepoliaExplorerAPI,
+		LTCAPIURL:              *ltcAPIURL,
+		DOGEAPIURL:             *dogeAPIURL,
 	}
 	store, err := wallet.Open(filepath.Join(*dataDir, "wallets.json"))
 	if err != nil {
@@ -151,7 +159,7 @@ const usage = `testnet-wallet-mcp — local MCP server exposing a testnet-only c
 
 Usage:
   testnet-wallet-mcp [serve] [--data-dir <dir>] [--mempool-url <url>]
-                     [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>] [--zec-api-url <url>]
+                     [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>] [--zec-api-url <url>] [--ltc-api-url <url>] [--doge-api-url <url>]
                      [--eth-sepolia-rpc-url <url>] [--eth-sepolia-history-api <url>]
                      [--base-sepolia-rpc-url <url>] [--base-sepolia-explorer-api <url>]
                                                      run the MCP server over stdio (serve is the default)
@@ -161,7 +169,8 @@ Usage:
 Supported chains: tbtc (Bitcoin testnet3), tbtc4 (Bitcoin testnet4),
 btc-signet (Bitcoin signet), eth-hoodi (Ethereum Hoodi),
 eth-sepolia (Ethereum Sepolia), base-sepolia (Base Sepolia),
-sol-testnet (Solana testnet), zec-testnet (Zcash testnet, transparent-only).
+sol-testnet (Solana testnet), zec-testnet (Zcash testnet, transparent-only),
+ltc-testnet (Litecoin testnet), doge-testnet (Dogecoin testnet).
 
 Flags (env fallback in parentheses):
   --data-dir          (TESTNET_WALLET_DATA_DIR, default ~/.testnet-wallet-mcp)
@@ -170,6 +179,8 @@ Flags (env fallback in parentheses):
   --eth-explorer-api  (ETH_EXPLORER_API, default https://eth-hoodi.blockscout.com/api/v2)
   --sol-rpc-url       (SOL_RPC_URL, default https://api.testnet.solana.com)
   --zec-api-url       (ZEC_API_URL, default https://api.testnet.zecblock.com/v1)
+  --ltc-api-url       (LTC_API_URL, default https://sochain.com/api/v3)
+  --doge-api-url      (DOGE_API_URL, default https://doge-electrs-testnet-demo.qed.me)
   --eth-sepolia-rpc-url     (ETH_SEPOLIA_RPC_URL, default https://ethereum-sepolia.publicnode.com)
   --eth-sepolia-history-api (ETH_SEPOLIA_HISTORY_API, default https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api)
   --base-sepolia-rpc-url     (BASE_SEPOLIA_RPC_URL, default https://sepolia.base.org)

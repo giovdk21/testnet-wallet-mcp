@@ -47,11 +47,19 @@ agents know the boundaries before relying on them.
   network upgrade; the package refuses to operate with a loud error once
   the chain tip moves to a new branch, but the constant itself is updated
   manually (sources in the ADR 0008 implementation report).
+- **Litecoin and Dogecoin testnet broadcast**: no keyless broadcast
+  endpoint was reachable on 2026-12-30 (ADR 0011/0012 implementation
+  reports). Withdraw signs correctly (LTC: official BIP-143 vector; DOGE:
+  all 500 Bitcoin Core pre-segwit sighash vectors) but cannot broadcast
+  out of the box until `--ltc-api-url` / `--doge-api-url` point at a
+  reachable Esplora-compatible instance or a self-hosted one. Reads work
+  today: LTC via SoChain v3 LTCTEST (the default); DOGE reads need a
+  reachable electrs-doge instance (the qed.me default was down at
+  implementation time — network ops fail loudly at the genesis check).
 - **Single-process store**: `wallets.json` is guarded by an in-process
   mutex and atomic renames; running two server instances against the same
   data directory concurrently is not supported.
 
 ## Planned scope (chains under consideration, not yet implemented)
 
-- **Litecoin testnet, Dogecoin testnet** — under consideration; see the
-  ADRs written when/if these chains are added.
+- None currently; the approved chain list is fully implemented.

@@ -31,6 +31,8 @@ wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
 | `base-sepolia` | Base Sepolia (chain ID 84532) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
 | `sol-testnet` | Solana testnet (devnet selectable) | ed25519 | base58 pubkey | 9 (lamport) | Solana JSON-RPC |
 | `zec-testnet` | Zcash testnet (transparent-only, ADR 0008) | secp256k1 | base58check P2PKH `tm…` | 8 (zat) | zecblock testnet API |
+| `ltc-testnet` | Litecoin testnet (ADR 0011) | secp256k1 | bech32 P2WPKH `tltc1…` | 8 (litoshi) | SoChain v3 LTCTEST |
+| `doge-testnet` | Dogecoin testnet (ADR 0012) | secp256k1 | base58check P2PKH `n…` | 8 (koinu) | electrs-doge (Esplora shape) |
 
 Wallet model (ADR 0005): one random 32-byte private key per wallet, one
 address per wallet. Key storage (ADR 0003): plaintext `wallets.json` in a
@@ -48,6 +50,8 @@ internal/chains/bitcoin/           testnet3 + testnet4 + signet (one implementat
 internal/chains/ethereum/          Hoodi + Sepolia + Base Sepolia (one implementation, network parameter, ADR 0009)
 internal/chains/solana/            testnet (devnet via config)
 internal/chains/zcash/             testnet, transparent-only (ADR 0008)
+internal/chains/litecoin/           testnet, P2WPKH bech32 tltc (ADR 0011)
+internal/chains/dogecoin/           testnet, legacy P2PKH (ADR 0012)
 internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
 internal/rpc/                      minimal JSON-RPC 2.0 + GET-JSON HTTPS helpers (stdlib only)
 internal/wallet/                   store: load/save wallets.json, CRUD, atomic writes
@@ -75,6 +79,8 @@ const (
     IDETHSEP ID = "eth-sepolia"   // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
     IDBASESEP ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
     IDBTCSIGNET ID = "btc-signet" // Bitcoin signet (ADR 0010)
+    IDLTC       ID = "ltc-testnet"  // Litecoin testnet (ADR 0011)
+    IDDOGE      ID = "doge-testnet" // Dogecoin testnet (ADR 0012)
 )
 
 // Wallet is one stored wallet: a single random private key + its address.

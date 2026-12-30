@@ -1,0 +1,69 @@
+{
+ "description": "REAL Dogecoin testnet transaction b2482c81... (block 4,072,604, 2022-10-22), fetched live 2026-12-30 via SoChain v3 API. Pins the Go legacy sighash against signatures the live network actually accepted.",
+ "sources": [
+  "https://sochain.com/api/v3/transaction/DOGETEST/b2482c81a33aef4e86ef7de2ff38891e392929336cde01bf8d08ef758ca1dc2a (inputs, scriptSigs, prevout refs)",
+  "https://sochain.com/api/v3/unspent_outputs/DOGETEST/no2dRNaFqxNjWZLeTRu4XyCuzeGdE3VY2S (full tx_hex of this transaction)",
+  "https://sochain.com/api/v3/transaction/DOGETEST/<prev_txid> for each input (real prevout scriptPubKeys)"
+ ],
+ "txid": "b2482c81a33aef4e86ef7de2ff38891e392929336cde01bf8d08ef758ca1dc2a",
+ "raw_tx_hex": "0100000007fca37ce35c233b19f4fbc8d85e23531dfd4cdd5d0ba2088ef11682ea858d1808010000006b483045022100aaa3369edfc0927f4a7146cab88066ce83dbd2d2d5953c2f74cb3d6b57eda8ae022039c95b59462fdd41376a159298973435e57de96448179b064838f3142544ee0901210316380ed90a266f0a840f9d30a88d3f01426ec3184ea845a46b7f9317da61ac4dfeffffff283c04319f7040bff354a15dd22b46f5a9d4072152c87861087fe0eba017a91d010000006b483045022100fbf99038954ad548d7d098aea70b804e2cc7bb0b96a0d7537a2eb8a2f44b4003022011a1d1d96b660a85763df7e2a56b74e99a681a9bf5ad7d36f200728c8a18144701210301ef34e5a6a45ce292733b0d1509af6ca7a133d1a907fc1d1291516ecfcdd1defefffffffc4c5396dfac45b9c1041f546acd575a8a6ce8dc5cb7f4c6e151b520355563cd000000006b483045022100cc23ee4565edd77ad7acc4347ae62f5460621caf70210a8ba90c12f078293e030220285516ea6ff548a0dab85113835bb3dd3bc0a5e4d0d1e24faa66a05e634cda19012102acf92a8d5c5acf54488124a91bc5231f313340eba52234ae463935d3e7321aedfeffffff84d6264ab5b3f1b20e1d9fd2afa115df69abebaa9f53179d0004e80ade1be4a5000000006b483045022100ae1c042de7c282696de75258339d81fe7f8d110cd8fbadb36ecb62e3f0989d37022053e1c0480026ea7135e506a81616360b83153af52c44c2942d359c0167c6e7eb01210265ef977f6a8b7a6ecbdffe2213633d43e6eccf7978bdfaff209d667f5f94b05afeffffff539e0111e79059b368a4c7fdfd6122bd818a12880f99db5bdc861e58a4785953000000006a47304402202ff51619f9880211f2df79ea74ccb1e8ab57754937bed92374b434b20731321a0220764d194d1f924a88bc883e6a2d75c31bcc0d1140f3926258c28f1ca327927dcf012102c2b256561d66e30ed2491faf0ac9179458a2dcfe1fe9e013931f561c5f0bc94cfeffffff33f48e9be00ed76c1082b4de26f31d5164ff012a7685df365de6c8f5840f9f89000000006a473044022030108eaed83eb0c80d92a93d05552db58753755c9287beef05be84b43d7000790220789599e7e4c34d4077ca84b8b03946e63a8585e69b04e7f558b795f75e5d90a3012102f9a4930add5b8baa0140ce7f4a2b6fa04d9ba3f90b8a96a73cfd7023caec6a04feffffff79f33a281e7f01e6ed23c432a6d9b92176764e9de1032c4f609ae0ad543bab75000000006b483045022100fc04a8b9773a86af45ed8dcbeee74db28e7376c43ae208286705c9754a294c7f02200bc96430b0365cb93cf180fef2d7ae40ef24f536cf9d292f6c59b5c9e94c48e60121034a792d49903830ffc163f2f3ec5b54bd233be682212d22db8d583d942b84b1cbfeffffff02162e2000000000001976a9140c0132bcf9d03b1b787de9f4fcd4bfdc63fbd54988ac9477e5da010000001976a914ce9ce654d90a769813d3aa9eb9ecbd2ed939002388ac9b243e00",
+ "independent_reference": "tmp/orchestrate/research/verify_real_tx.py (pure-Python from-spec implementation written from dogecoin/dogecoin src/script/interpreter.cpp; all 7 real ECDSA signatures verify against its digests)",
+ "inputs": [
+  {
+   "index": 0,
+   "prev_txid": "08188d85ea8216f18e08a20b5ddd4cfd1d53235ed8c8fbf4193b235ce37ca3fc",
+   "prev_vout": 1,
+   "prev_address": "ndddqMcDR3QvsvJEJXtK17enmSyyDVpuoU",
+   "script_code_hex": "76a914678a8bb53ef738e0e6b2f15d756e62482d377ce688ac",
+   "expected_sighash_all_hex": "2646a843fd8906e823c2464aaa3a167c33b368ec79af885703a4fffa55c090fc"
+  },
+  {
+   "index": 1,
+   "prev_txid": "1da917a0ebe07f086178c8522107d4a9f5462bd25da154f3bf40709f31043c28",
+   "prev_vout": 1,
+   "prev_address": "nhCJrAm8Fnz4LUbbsQTEzVRcxnJn482MSi",
+   "script_code_hex": "76a9148ea0cd167c728af2812811c77c13343f04d2e45288ac",
+   "expected_sighash_all_hex": "676912c36e3cb82617d292ad0d3509940c22c39762b41dab9c6f38ad86ab6da1"
+  },
+  {
+   "index": 2,
+   "prev_txid": "cd63553520b551e1c6f4b75cdce86c8a5a57cd6a541f04c1b945acdf96534cfc",
+   "prev_vout": 0,
+   "prev_address": "nk1TLumBbrm8vLUDZ4N3PjSjMvdK5izEv6",
+   "script_code_hex": "76a914ad7bb1d2678d1818e26a54c91bd025638191d58f88ac",
+   "expected_sighash_all_hex": "d6ca2597062a7cdad9cdb718781a67fd618fdc14a00fff8746ecd2e24a0bc7e9"
+  },
+  {
+   "index": 3,
+   "prev_txid": "a5e41bde0ae804009d17539faaebab69df15a1afd29f1d0eb2f1b3b54a26d684",
+   "prev_vout": 0,
+   "prev_address": "nnL4pZPVVS1RV9mGErGt31sAnPHeGdszn4",
+   "script_code_hex": "76a914c6f10c46d9edb18e1d768882b7078d23e5fbbb6688ac",
+   "expected_sighash_all_hex": "bfdb496ec17201ee690f74a71f58be94ec966589b956c1997a892a4ec4974fca"
+  },
+  {
+   "index": 4,
+   "prev_txid": "535978a4581e86dc5bdb990f88128a81bd2261fdfdc7a468b35990e711019e53",
+   "prev_vout": 0,
+   "prev_address": "nadHZz5RgfKDcfUdnJMp1PjXzpYNfBaPgw",
+   "script_code_hex": "76a91446914082c42ed35724aafcb531e6ac30cf51156388ac",
+   "expected_sighash_all_hex": "b900f63299f538079f4f83f6e956931389a5f8c2006f05695cd8de3d5a8fd8af"
+  },
+  {
+   "index": 5,
+   "prev_txid": "899f0f84f5c8e65d36df85762a01ff64511df326deb482106cd70ee09b8ef433",
+   "prev_vout": 0,
+   "prev_address": "ncE8ZmT6BH2n165rcqXD6qEPjw8Nr1wsu1",
+   "script_code_hex": "76a91458206ba5075835a319827d84d52cc01a57251c6088ac",
+   "expected_sighash_all_hex": "729d24472d3c0ca04fb974608a400190972c0dd72ea575eeb9393d553b0afd5f"
+  },
+  {
+   "index": 6,
+   "prev_txid": "75ab3b54ade09a604f2c03e19d4e767621b9d9a632c423ede6017f1e283af379",
+   "prev_vout": 0,
+   "prev_address": "nphTroNRC9J8iyHWtjCfUJyupS24wEVhUF",
+   "script_code_hex": "76a914e0ed443359a8c464c251e686127f56affa19f4a088ac",
+   "expected_sighash_all_hex": "5d443e2650fca5c2162bee7721aa4a31fcfd62db4cfc44508652358d7f3a5048"
+  }
+ ]
+}
