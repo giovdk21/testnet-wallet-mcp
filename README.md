@@ -27,6 +27,7 @@ addresses, and withdraw (build, sign locally, and broadcast a transfer).
 | `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | EIP-55 hex `0x…`   | 18 (wei) |
 | `base-sepolia` | Base Sepolia (chain ID 84532)     | EIP-55 hex `0x…`     | 18 (wei) |
 | `sol-testnet` | Solana testnet (devnet selectable) | base58               | 9 (lamport) |
+| `zec-testnet` | Zcash testnet (transparent-only) | base58check `tm…` (P2PKH) | 8 (zat) |
 
 Chain data comes from public HTTPS APIs (mempool.space, public Ethereum RPC +
 Blockscout/Routescan, Solana RPC) — no local nodes required (ADR 0006). All
@@ -92,6 +93,7 @@ The server speaks MCP over **stdio**. Example client configuration:
 | `--base-sepolia-rpc-url` | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` |
 | `--base-sepolia-explorer-api` | `BASE_SEPOLIA_EXPLORER_API` | `https://base-sepolia.blockscout.com/api/v2` |
 | `--sol-rpc-url` | `SOL_RPC_URL` | `https://api.testnet.solana.com` |
+| `--zec-api-url` | `ZEC_API_URL` | `https://api.testnet.zecblock.com/v1` |
 
 Wallet creation and address derivation are fully offline; balance, history,
 and withdraw need internet access. Signing always happens locally — only

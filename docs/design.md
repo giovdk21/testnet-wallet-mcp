@@ -30,6 +30,7 @@ wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
 | `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Routescan (Etherscan-compatible) |
 | `base-sepolia` | Base Sepolia (chain ID 84532) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
 | `sol-testnet` | Solana testnet (devnet selectable) | ed25519 | base58 pubkey | 9 (lamport) | Solana JSON-RPC |
+| `zec-testnet` | Zcash testnet (transparent-only, ADR 0008) | secp256k1 | base58check P2PKH `tm…` | 8 (zat) | zecblock testnet API |
 
 Wallet model (ADR 0005): one random 32-byte private key per wallet, one
 address per wallet. Key storage (ADR 0003): plaintext `wallets.json` in a
@@ -46,6 +47,7 @@ internal/chains/                   Chain interface, registry, Wallet/Tx types, a
 internal/chains/bitcoin/           testnet3 + testnet4 + signet (one implementation, network parameter)
 internal/chains/ethereum/          Hoodi + Sepolia + Base Sepolia (one implementation, network parameter, ADR 0009)
 internal/chains/solana/            testnet (devnet via config)
+internal/chains/zcash/             testnet, transparent-only (ADR 0008)
 internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
 internal/rpc/                      minimal JSON-RPC 2.0 + GET-JSON HTTPS helpers (stdlib only)
 internal/wallet/                   store: load/save wallets.json, CRUD, atomic writes

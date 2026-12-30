@@ -29,6 +29,7 @@ import (
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/bitcoin"
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/ethereum"
 	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/solana"
+	_ "github.com/giovdk21/testnet-wallet-mcp/internal/chains/zcash"
 	walletmcp "github.com/giovdk21/testnet-wallet-mcp/internal/mcp"
 	"github.com/giovdk21/testnet-wallet-mcp/internal/wallet"
 )
@@ -104,6 +105,8 @@ func runServe(args []string) int {
 		"Base Sepolia Blockscout v2 API base (env BASE_SEPOLIA_EXPLORER_API)")
 	solRPCURL := flags.String("sol-rpc-url", envOr("SOL_RPC_URL", "https://api.testnet.solana.com"),
 		"Solana cluster JSON-RPC endpoint (env SOL_RPC_URL; use https://api.devnet.solana.com for devnet)")
+	zecAPIURL := flags.String("zec-api-url", envOr("ZEC_API_URL", "https://api.testnet.zecblock.com/v1"),
+		"Zcash testnet explorer API base (env ZEC_API_URL)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -116,6 +119,7 @@ func runServe(args []string) int {
 		ETHRPCURL:              *ethRPCURL,
 		ETHExplorerAPI:         *ethExplorerAPI,
 		SOLRPCURL:              *solRPCURL,
+		ZECAPIURL:              *zecAPIURL,
 		ETHSepoliaRPCURL:       *ethSepoliaRPCURL,
 		ETHSepoliaHistoryAPI:   *ethSepoliaHistoryAPI,
 		BaseSepoliaRPCURL:      *baseSepoliaRPCURL,
@@ -147,7 +151,7 @@ const usage = `testnet-wallet-mcp — local MCP server exposing a testnet-only c
 
 Usage:
   testnet-wallet-mcp [serve] [--data-dir <dir>] [--mempool-url <url>]
-                     [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>]
+                     [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>] [--zec-api-url <url>]
                      [--eth-sepolia-rpc-url <url>] [--eth-sepolia-history-api <url>]
                      [--base-sepolia-rpc-url <url>] [--base-sepolia-explorer-api <url>]
                                                      run the MCP server over stdio (serve is the default)
@@ -165,6 +169,7 @@ Flags (env fallback in parentheses):
   --eth-rpc-url       (ETH_RPC_URL, default https://ethereum-hoodi-rpc.publicnode.com)
   --eth-explorer-api  (ETH_EXPLORER_API, default https://eth-hoodi.blockscout.com/api/v2)
   --sol-rpc-url       (SOL_RPC_URL, default https://api.testnet.solana.com)
+  --zec-api-url       (ZEC_API_URL, default https://api.testnet.zecblock.com/v1)
   --eth-sepolia-rpc-url     (ETH_SEPOLIA_RPC_URL, default https://ethereum-sepolia.publicnode.com)
   --eth-sepolia-history-api (ETH_SEPOLIA_HISTORY_API, default https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api)
   --base-sepolia-rpc-url     (BASE_SEPOLIA_RPC_URL, default https://sepolia.base.org)

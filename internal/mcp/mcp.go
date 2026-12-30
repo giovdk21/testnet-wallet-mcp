@@ -141,6 +141,8 @@ func depositDetails(c chains.Chain, address string) (uri, instructions string) {
 		return "bitcoin:" + address, instructions
 	case chains.IDETH, chains.IDETHSEP, chains.IDBASESEP:
 		return "ethereum:" + address, instructions
+	case chains.IDZEC:
+		return "zcash:" + address, instructions // ZIP-321 payment URI scheme
 	default:
 		return address, instructions
 	}

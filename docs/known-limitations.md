@@ -39,15 +39,19 @@ agents know the boundaries before relying on them.
   non-browser clients (HTTP 403, verified 2026-12-30). All are rate-limited
   third parties; an Etherscan-compatible endpoint (API key required) can be
   configured instead.
+- **Zcash testnet is transparent-only** (ADR 0008): `tm…` addresses are
+  **fully publicly visible on-chain** — no shielded privacy. Faucets and
+  counterparties must support transparent addresses; shielded-only
+  (`z…`/`u…`) counterparties are unreachable. The consensus branch ID
+  (currently NU8 `0x42E13092`) must be re-verified after every Zcash
+  network upgrade; the package refuses to operate with a loud error once
+  the chain tip moves to a new branch, but the constant itself is updated
+  manually (sources in the ADR 0008 implementation report).
 - **Single-process store**: `wallets.json` is guarded by an in-process
   mutex and atomic renames; running two server instances against the same
   data directory concurrently is not supported.
 
 ## Planned scope (chains under consideration, not yet implemented)
 
-- **Zcash testnet (TAZ), transparent-only** — if added, transparent
-  (`tm…`) addresses are **fully publicly visible on-chain**: no shielded
-  privacy. Counterparties/faucets must support transparent addresses;
-  shielded-only counterparties (`z…`/`u…`) would be unreachable. Shielded
-  (Sapling/Orchard) support is out of scope (zk-SNARK proving stack,
-  contradicts ADR 0004). See the ADR written when/if this chain is added.
+- **Litecoin testnet, Dogecoin testnet** — under consideration; see the
+  ADRs written when/if these chains are added.
