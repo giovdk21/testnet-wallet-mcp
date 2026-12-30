@@ -23,11 +23,13 @@ addresses, and withdraw (build, sign locally, and broadcast a transfer).
 | `tbtc`        | Bitcoin testnet3                   | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
 | `tbtc4`       | Bitcoin testnet4 (BIP-94)          | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
 | `eth-hoodi`   | Ethereum Hoodi (chain ID 560048)   | EIP-55 hex `0x…`     | 18 (wei) |
+| `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | EIP-55 hex `0x…`   | 18 (wei) |
+| `base-sepolia` | Base Sepolia (chain ID 84532)     | EIP-55 hex `0x…`     | 18 (wei) |
 | `sol-testnet` | Solana testnet (devnet selectable) | base58               | 9 (lamport) |
 
 Chain data comes from public HTTPS APIs (mempool.space, public Ethereum RPC +
-Blockscout, Solana RPC) — no local nodes required (ADR 0006). All endpoints
-are configurable; see `docs/design.md`.
+Blockscout/Routescan, Solana RPC) — no local nodes required (ADR 0006). All
+endpoints are configurable; see `docs/design.md`.
 
 Note: Solana *testnet* is periodically reset by the Solana Foundation (it is a
 validator stress-test network) — keys stay valid but balances/history reset.
@@ -84,6 +86,10 @@ The server speaks MCP over **stdio**. Example client configuration:
 | `--mempool-url` | `MEMPOOL_URL` | `https://mempool.space` |
 | `--eth-rpc-url` | `ETH_RPC_URL` | `https://ethereum-hoodi-rpc.publicnode.com` |
 | `--eth-explorer-api` | `ETH_EXPLORER_API` | `https://eth-hoodi.blockscout.com/api/v2` |
+| `--eth-sepolia-rpc-url` | `ETH_SEPOLIA_RPC_URL` | `https://ethereum-sepolia.publicnode.com` |
+| `--eth-sepolia-history-api` | `ETH_SEPOLIA_HISTORY_API` | `https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api` |
+| `--base-sepolia-rpc-url` | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` |
+| `--base-sepolia-explorer-api` | `BASE_SEPOLIA_EXPLORER_API` | `https://base-sepolia.blockscout.com/api/v2` |
 | `--sol-rpc-url` | `SOL_RPC_URL` | `https://api.testnet.solana.com` |
 
 Wallet creation and address derivation are fully offline; balance, history,

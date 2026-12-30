@@ -1,10 +1,14 @@
-// Package ethereum implements the chains.Chain contract for Ethereum Hoodi
-// (chain ID 560048, registry ID "eth-hoodi"). Plain ETH transfers only (no
-// contract calls) in v1: EIP-1559 typed transactions are signed locally with
-// secp256k1 and broadcast over public JSON-RPC, with transaction history
-// from the keyless Blockscout v2 API (ADR 0006). The endpoint's chain ID is
-// verified against 560048 on first use — ADR 0002 testnet-only enforcement
-// turns a misconfigured (e.g. mainnet) endpoint into a loud error.
+// Package ethereum implements the chains.Chain contract for EVM test
+// networks: Ethereum Hoodi (chain ID 560048, registry ID "eth-hoodi"),
+// Ethereum Sepolia (11155111, "eth-sepolia"), and Base Sepolia (84532,
+// "base-sepolia") — one implementation, parameterized by Network (ADR 0009).
+// Plain ETH transfers only (no contract calls) in v1: EIP-1559 typed
+// transactions are signed locally with secp256k1 and broadcast over public
+// JSON-RPC, with transaction history from keyless explorer APIs (ADR 0006):
+// Blockscout v2 or Etherscan-compatible (Routescan), per network. Each
+// network's endpoint chain ID is verified against its own expected value on
+// first use — ADR 0002 testnet-only enforcement turns a misconfigured (e.g.
+// mainnet) endpoint into a loud error.
 package ethereum
 
 import (
@@ -23,72 +27,153 @@ import (
 	"github.com/giovdk21/testnet-wallet-mcp/internal/rpc"
 )
 
+// HistoryAPI identifies the transaction-history API flavor of a Network
+// (ADR 0009). Balance and sending always use JSON-RPC; only history uses
+// the explorer API.
+type HistoryAPI int
+
 const (
-	// ChainID is the Ethereum Hoodi network chain ID (0x88bb0).
-	ChainID = 560048
-
-	// defaultRPCURL is the public Hoodi JSON-RPC endpoint (ADR 0006).
-	defaultRPCURL = "https://ethereum-hoodi-rpc.publicnode.com"
-	// defaultExplorerAPI is the keyless Blockscout v2 API base for Hoodi.
-	defaultExplorerAPI = "https://eth-hoodi.blockscout.com/api/v2"
-	// explorerTxBase is the human-facing explorer used for transaction URLs.
-	explorerTxBase = "https://hoodi.etherscan.io/tx/"
-
-	// gasLimitPlainTransfer is the gas consumed by a plain ETH transfer.
-	gasLimitPlainTransfer = 21000
+	// HistoryBlockscout is the Blockscout v2 API:
+	// GET <base>/addresses/{addr}/transactions.
+	HistoryBlockscout HistoryAPI = iota
+	// HistoryEtherscan is the Etherscan-compatible API (served keyless by
+	// Routescan): GET <base>?module=account&action=txlist&address=….
+	HistoryEtherscan
 )
 
-// chain implements chains.Chain for Ethereum Hoodi.
+// Network describes one EVM test network: everything about the chain that
+// differs between Hoodi, Sepolia, and Base Sepolia (ADR 0009).
+type Network struct {
+	// ID is the registry chain ID (e.g. chains.IDETHSEP).
+	ID chains.ID
+	// ChainID is the EVM chain ID used in transaction signing and the
+	// ADR 0002 endpoint check (e.g. 11155111 for Sepolia).
+	ChainID uint64
+	// DisplayName is the human-readable network name.
+	DisplayName string
+	// Info is the static chain metadata carried by tool outputs (ADR 0007).
+	Info chains.ChainInfo
+	// DefaultRPCURL is the public JSON-RPC endpoint used when the
+	// configured RPC URL is empty (ADR 0006).
+	DefaultRPCURL string
+	// DefaultHistoryAPI is the keyless history API base used when the
+	// configured history API URL is empty.
+	DefaultHistoryAPI string
+	// HistoryFlavor is the response shape of the history API.
+	HistoryFlavor HistoryAPI
+	// ExplorerTxBase is the human-facing explorer tx URL prefix.
+	ExplorerTxBase string
+}
+
+// Supported networks (ADR 0009). Endpoint values were verified live on
+// 2026-12-30; see the ADR for the verification record.
+var (
+	// Hoodi is Ethereum Hoodi (chain ID 560048) — the original network.
+	Hoodi = Network{
+		ID:          chains.IDETH,
+		ChainID:     560048,
+		DisplayName: "Ethereum Hoodi",
+		Info: chains.ChainInfo{
+			Blockchain: "Ethereum", Network: "Hoodi",
+			Currency: "ETH", CurrencyName: "Testnet ETH",
+		},
+		DefaultRPCURL:     "https://ethereum-hoodi-rpc.publicnode.com",
+		DefaultHistoryAPI: "https://eth-hoodi.blockscout.com/api/v2",
+		HistoryFlavor:     HistoryBlockscout,
+		ExplorerTxBase:    "https://hoodi.etherscan.io/tx/",
+	}
+	// Sepolia is Ethereum Sepolia (chain ID 11155111). History comes from
+	// the keyless Routescan Etherscan-compatible API because
+	// eth-sepolia.blockscout.com refuses non-browser clients (HTTP 403).
+	Sepolia = Network{
+		ID:          chains.IDETHSEP,
+		ChainID:     11155111,
+		DisplayName: "Ethereum Sepolia",
+		Info: chains.ChainInfo{
+			Blockchain: "Ethereum", Network: "Sepolia",
+			Currency: "ETH", CurrencyName: "Sepolia testnet ETH",
+		},
+		DefaultRPCURL:     "https://ethereum-sepolia.publicnode.com",
+		DefaultHistoryAPI: "https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api",
+		HistoryFlavor:     HistoryEtherscan,
+		ExplorerTxBase:    "https://sepolia.etherscan.io/tx/",
+	}
+	// BaseSepolia is Base Sepolia (chain ID 84532), the Base L2 testnet.
+	BaseSepolia = Network{
+		ID:          chains.IDBASESEP,
+		ChainID:     84532,
+		DisplayName: "Base Sepolia",
+		Info: chains.ChainInfo{
+			Blockchain: "Base", Network: "Sepolia",
+			Currency: "ETH", CurrencyName: "Base Sepolia testnet ETH",
+		},
+		DefaultRPCURL:     "https://sepolia.base.org",
+		DefaultHistoryAPI: "https://base-sepolia.blockscout.com/api/v2",
+		HistoryFlavor:     HistoryBlockscout,
+		ExplorerTxBase:    "https://sepolia.basescan.org/tx/",
+	}
+)
+
+// gasLimitPlainTransfer is the gas consumed by a plain ETH transfer.
+const gasLimitPlainTransfer = 21000
+
+// chain implements chains.Chain for one EVM test network.
 type chain struct {
-	rpcClient   *rpc.Client
-	explorerAPI string
+	network    Network
+	rpcClient  *rpc.Client
+	historyAPI string
 
 	chainIDOnce sync.Once
 	chainIDErr  error
 }
 
-// New returns a chains.Chain for Ethereum Hoodi. An empty rpcURL defaults to
-// the public Hoodi JSON-RPC endpoint; an empty explorerAPI defaults to the
-// Hoodi Blockscout v2 API (ADR 0006).
-func New(rpcURL, explorerAPI string) chains.Chain {
-	return newChain(rpcURL, explorerAPI)
+// New returns a chains.Chain for the given network. An empty rpcURL defaults
+// to the network's public JSON-RPC endpoint; an empty historyAPI defaults to
+// the network's keyless history API (ADR 0006, ADR 0009).
+func New(n Network, rpcURL, historyAPI string) chains.Chain {
+	return newChain(n, rpcURL, historyAPI)
 }
 
-func newChain(rpcURL, explorerAPI string) *chain {
+func newChain(n Network, rpcURL, historyAPI string) *chain {
 	if rpcURL == "" {
-		rpcURL = defaultRPCURL
+		rpcURL = n.DefaultRPCURL
 	}
-	if explorerAPI == "" {
-		explorerAPI = defaultExplorerAPI
+	if historyAPI == "" {
+		historyAPI = n.DefaultHistoryAPI
 	}
 	return &chain{
-		rpcClient:   rpc.New(rpcURL),
-		explorerAPI: strings.TrimRight(explorerAPI, "/"),
+		network:    n,
+		rpcClient:  rpc.New(rpcURL),
+		historyAPI: strings.TrimRight(historyAPI, "/"),
 	}
 }
 
 func init() {
 	chains.RegisterFactory(chains.IDETH, func(cfg chains.Config) chains.Chain {
-		return New(cfg.ETHRPCURL, cfg.ETHExplorerAPI)
+		return New(Hoodi, cfg.ETHRPCURL, cfg.ETHExplorerAPI)
+	})
+	chains.RegisterFactory(chains.IDETHSEP, func(cfg chains.Config) chains.Chain {
+		return New(Sepolia, cfg.ETHSepoliaRPCURL, cfg.ETHSepoliaHistoryAPI)
+	})
+	chains.RegisterFactory(chains.IDBASESEP, func(cfg chains.Config) chains.Chain {
+		return New(BaseSepolia, cfg.BaseSepoliaRPCURL, cfg.BaseSepoliaExplorerAPI)
 	})
 }
 
 // ID returns the chain identifier.
-func (c *chain) ID() chains.ID { return chains.IDETH }
+func (c *chain) ID() chains.ID { return c.network.ID }
 
 // DisplayName is the human-readable network name.
-func (c *chain) DisplayName() string { return "Ethereum Hoodi" }
+func (c *chain) DisplayName() string { return c.network.DisplayName }
 
 // Info returns the static chain metadata (ADR 0007).
-func (c *chain) Info() chains.ChainInfo {
-	return chains.ChainInfo{Blockchain: "Ethereum", Network: "Hoodi", Currency: "ETH", CurrencyName: "Testnet ETH"}
-}
+func (c *chain) Info() chains.ChainInfo { return c.network.Info }
 
 // Decimals is 18: the display unit is ETH, the base unit is wei.
 func (c *chain) Decimals() int { return 18 }
 
 // ExplorerTxURL returns the human-facing explorer URL for a tx hash.
-func (c *chain) ExplorerTxURL(txHash string) string { return explorerTxBase + txHash }
+func (c *chain) ExplorerTxURL(txHash string) string { return c.network.ExplorerTxBase + txHash }
 
 // NewWallet generates a fresh random 32-byte private key and derives its
 // address (ADR 0005): keccak256 of the uncompressed pubkey without the 0x04
@@ -105,7 +190,7 @@ func (c *chain) NewWallet(label string) (*chains.Wallet, error) {
 		return nil, err
 	}
 	return &chains.Wallet{
-		Chain:         chains.IDETH,
+		Chain:         c.network.ID,
 		Label:         label,
 		Address:       address,
 		PrivateKeyHex: hexString(priv.Serialize()),
@@ -161,10 +246,10 @@ func (c *chain) ValidateAddress(address string) error {
 }
 
 // checkChainID verifies on first use, lazily and cached per instance, that
-// the configured endpoint really serves Ethereum Hoodi: eth_chainId must
-// equal 560048 (0x88bb0). Any other value is refused — ADR 0002 testnet-only
-// enforcement turns a misconfigured (e.g. mainnet) endpoint into a loud
-// error instead of silent mainnet usage.
+// the configured endpoint really serves this network: eth_chainId must equal
+// the network's expected EVM chain ID. Any other value — including Ethereum
+// mainnet (1) — is refused: ADR 0002 testnet-only enforcement turns a
+// misconfigured endpoint into a loud error instead of silent mainnet usage.
 func (c *chain) checkChainID(ctx context.Context) error {
 	c.chainIDOnce.Do(func() {
 		var idHex string
@@ -177,8 +262,9 @@ func (c *chain) checkChainID(ctx context.Context) error {
 			c.chainIDErr = fmt.Errorf("chain ID check (ADR 0002 testnet-only enforcement): unparsable eth_chainId result %q: %w", idHex, err)
 			return
 		}
-		if id.Cmp(new(big.Int).SetUint64(ChainID)) != 0 {
-			c.chainIDErr = fmt.Errorf("chain ID check (ADR 0002 testnet-only enforcement): endpoint reports chain ID %s (%s), want Ethereum Hoodi %d (0x%x)", id, idHex, ChainID, ChainID)
+		if id.Cmp(new(big.Int).SetUint64(c.network.ChainID)) != 0 {
+			c.chainIDErr = fmt.Errorf("chain ID check (ADR 0002 testnet-only enforcement): endpoint reports chain ID %s (%s), want %s %d (0x%x)",
+				id, idHex, c.network.DisplayName, c.network.ChainID, c.network.ChainID)
 			return
 		}
 	})

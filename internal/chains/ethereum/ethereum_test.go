@@ -115,7 +115,7 @@ func mustHex(t *testing.T, s string) []byte {
 // offlineChain returns a chain whose endpoints nothing can reach; only
 // offline methods (NewWallet, ValidateAddress, ...) may be called on it.
 func offlineChain() *chain {
-	return newChain("http://127.0.0.1:1", "http://127.0.0.1:1")
+	return newChain(Hoodi, "http://127.0.0.1:1", "http://127.0.0.1:1")
 }
 
 func TestDeriveAddressEIP155Key(t *testing.T) {
@@ -209,7 +209,7 @@ func TestNewWalletRoundTrip(t *testing.T) {
 }
 
 func TestMetadata(t *testing.T) {
-	c := New("", "")
+	c := New(Hoodi, "", "")
 	if c.ID() != chains.IDETH {
 		t.Errorf("ID() = %q, want %q", c.ID(), chains.IDETH)
 	}
@@ -257,7 +257,7 @@ func TestChainIDEnforcementRejectsWrongChain(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	for i := 0; i < 2; i++ {
 		_, err := c.Balance(context.Background(), eip155Address)
 		if err == nil {
@@ -283,7 +283,7 @@ func TestBalance(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	bal, err := c.Balance(context.Background(), eip155Address)
 	if err != nil {
 		t.Fatalf("Balance: %v", err)
@@ -310,5 +310,117 @@ func TestBalance(t *testing.T) {
 	p := paramsAs(t, calls[1].Params)
 	if len(p) != 2 || p[0] != eip155Address || p[1] != "latest" {
 		t.Errorf("eth_getBalance params = %v, want [%s latest]", p, eip155Address)
+	}
+}
+
+// TestNetworkMetadata checks the per-network static metadata of all three
+// EVM networks (ADR 0009): registry ID, EVM chain ID, display name, ADR 0007
+// chain metadata, decimals, explorer tx URL, and history API flavor.
+func TestNetworkMetadata(t *testing.T) {
+	cases := []struct {
+		n       Network
+		id      chains.ID
+		chainID uint64
+		name    string
+		info    chains.ChainInfo
+		txBase  string
+		flavor  HistoryAPI
+	}{
+		{Hoodi, chains.IDETH, 560048, "Ethereum Hoodi",
+			chains.ChainInfo{Blockchain: "Ethereum", Network: "Hoodi", Currency: "ETH", CurrencyName: "Testnet ETH"},
+			"https://hoodi.etherscan.io/tx/", HistoryBlockscout},
+		{Sepolia, chains.IDETHSEP, 11155111, "Ethereum Sepolia",
+			chains.ChainInfo{Blockchain: "Ethereum", Network: "Sepolia", Currency: "ETH", CurrencyName: "Sepolia testnet ETH"},
+			"https://sepolia.etherscan.io/tx/", HistoryEtherscan},
+		{BaseSepolia, chains.IDBASESEP, 84532, "Base Sepolia",
+			chains.ChainInfo{Blockchain: "Base", Network: "Sepolia", Currency: "ETH", CurrencyName: "Base Sepolia testnet ETH"},
+			"https://sepolia.basescan.org/tx/", HistoryBlockscout},
+	}
+	for _, tc := range cases {
+		c := New(tc.n, "", "")
+		if c.ID() != tc.id {
+			t.Errorf("%s: ID() = %q, want %q", tc.name, c.ID(), tc.id)
+		}
+		if c.DisplayName() != tc.name {
+			t.Errorf("%s: DisplayName() = %q", tc.name, c.DisplayName())
+		}
+		if c.Decimals() != 18 {
+			t.Errorf("%s: Decimals() = %d, want 18", tc.name, c.Decimals())
+		}
+		if got := c.Info(); got != tc.info {
+			t.Errorf("%s: Info() = %+v, want %+v", tc.name, got, tc.info)
+		}
+		if got := c.ExplorerTxURL("0xabc"); got != tc.txBase+"0xabc" {
+			t.Errorf("%s: ExplorerTxURL = %q, want %q", tc.name, got, tc.txBase+"0xabc")
+		}
+		ch := newChain(tc.n, "http://127.0.0.1:1", "http://127.0.0.1:1")
+		if ch.network.ChainID != tc.chainID {
+			t.Errorf("%s: ChainID = %d, want %d", tc.name, ch.network.ChainID, tc.chainID)
+		}
+		if ch.network.HistoryFlavor != tc.flavor {
+			t.Errorf("%s: HistoryFlavor = %d, want %d", tc.name, ch.network.HistoryFlavor, tc.flavor)
+		}
+	}
+}
+
+// TestFactoryRegistrationEVMNetworks checks that all three EVM chain IDs are
+// registered and that per-network endpoint configuration flows through the
+// factories (ADR 0006, ADR 0009).
+func TestFactoryRegistrationEVMNetworks(t *testing.T) {
+	for _, id := range []chains.ID{chains.IDETH, chains.IDETHSEP, chains.IDBASESEP} {
+		c, err := chains.Get(id, chains.Config{})
+		if err != nil {
+			t.Fatalf("chains.Get(%q): %v", id, err)
+		}
+		if c.ID() != id {
+			t.Errorf("factory-built chain ID = %q, want %q", c.ID(), id)
+		}
+	}
+
+	c, err := chains.Get(chains.IDETHSEP, chains.Config{
+		ETHSepoliaRPCURL:     "http://example.invalid",
+		ETHSepoliaHistoryAPI: "http://example.invalid/history",
+	})
+	if err != nil {
+		t.Fatalf("chains.Get(IDETHSEP, cfg): %v", err)
+	}
+	if got := c.(*chain).historyAPI; got != "http://example.invalid/history" {
+		t.Errorf("Sepolia historyAPI = %q, want configured value", got)
+	}
+
+	c2, err := chains.Get(chains.IDBASESEP, chains.Config{
+		BaseSepoliaRPCURL:      "http://example.invalid",
+		BaseSepoliaExplorerAPI: "http://example.invalid/api/v2",
+	})
+	if err != nil {
+		t.Fatalf("chains.Get(IDBASESEP, cfg): %v", err)
+	}
+	if got := c2.(*chain).historyAPI; got != "http://example.invalid/api/v2" {
+		t.Errorf("Base Sepolia historyAPI = %q, want configured value", got)
+	}
+}
+
+// TestChainIDEnforcementPerNetwork checks that each network verifies the
+// endpoint against its OWN expected chain ID (ADR 0002, ADR 0009): a Sepolia
+// chain pointed at a Hoodi endpoint must be refused.
+func TestChainIDEnforcementPerNetwork(t *testing.T) {
+	fake := newFakeRPC(t, func(method string, params json.RawMessage) (any, error) {
+		switch method {
+		case "eth_chainId":
+			return "0x88bb0", nil // Hoodi 560048, not Sepolia
+		default:
+			return nil, fmt.Errorf("unexpected method %s", method)
+		}
+	})
+	c := newChain(Sepolia, fake.URL(), "http://127.0.0.1:1")
+	_, err := c.Balance(context.Background(), eip155Address)
+	if err == nil {
+		t.Fatal("Balance succeeded against a wrong-network endpoint")
+	}
+	if !strings.Contains(err.Error(), "ADR 0002") {
+		t.Errorf("error %q does not mention ADR 0002", err)
+	}
+	if !strings.Contains(err.Error(), "Sepolia") {
+		t.Errorf("error %q does not name the expected network", err)
 	}
 }

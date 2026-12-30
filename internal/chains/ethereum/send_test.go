@@ -112,7 +112,7 @@ const (
 func golden1559Fields(t *testing.T) txFields {
 	t.Helper()
 	return txFields{
-		chainID:  ChainID,
+		chainID:  Hoodi.ChainID,
 		nonce:    9,
 		priority: big.NewInt(1_000_000_000),
 		maxFee:   big.NewInt(1_000_000_014), // 2*7 + 1e9
@@ -147,7 +147,7 @@ func TestEIP1559GoldenVector(t *testing.T) {
 	if len(items) != 9 {
 		t.Fatalf("payload decodes to %d fields, want 9", len(items))
 	}
-	checkRPLEqual(t, "chainId", items[0], new(big.Int).SetUint64(ChainID))
+	checkRPLEqual(t, "chainId", items[0], new(big.Int).SetUint64(Hoodi.ChainID))
 	checkRPLEqual(t, "nonce", items[1], big.NewInt(9))
 	checkRPLEqual(t, "maxPriorityFeePerGas", items[2], fields.priority)
 	checkRPLEqual(t, "maxFeePerGas", items[3], fields.maxFee)
@@ -267,7 +267,7 @@ func TestSendEndToEnd(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	w := &chains.Wallet{
 		Chain:         chains.IDETH,
 		Address:       eip155Address,
@@ -296,7 +296,7 @@ func TestSendRejectsContractTarget(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	w := &chains.Wallet{Chain: chains.IDETH, Address: eip155Address, PrivateKeyHex: eip155PrivHex}
 	_, err := c.Send(context.Background(), w, "0x3535353535353535353535353535353535353535", "1000")
 	if err == nil || !strings.Contains(err.Error(), "contract") {
@@ -326,7 +326,7 @@ func TestSendInsufficientFunds(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	w := &chains.Wallet{Chain: chains.IDETH, Address: eip155Address, PrivateKeyHex: eip155PrivHex}
 	_, err := c.Send(context.Background(), w, "0x3535353535353535353535353535353535353535", "1000000000000000000")
 	if err == nil || !strings.Contains(err.Error(), "insufficient funds") {
@@ -346,7 +346,7 @@ func TestSendRefusesWrongChainID(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	w := &chains.Wallet{Chain: chains.IDETH, Address: eip155Address, PrivateKeyHex: eip155PrivHex}
 	_, err := c.Send(context.Background(), w, "0x3535353535353535353535353535353535353535", "1000")
 	if err == nil || !strings.Contains(err.Error(), "ADR 0002") {
@@ -365,7 +365,7 @@ func TestSendRejectsBadInput(t *testing.T) {
 			return nil, fmt.Errorf("unexpected method %s", method)
 		}
 	})
-	c := newChain(fake.URL(), "http://127.0.0.1:1")
+	c := newChain(Hoodi, fake.URL(), "http://127.0.0.1:1")
 	w := &chains.Wallet{Chain: chains.IDETH, Address: eip155Address, PrivateKeyHex: eip155PrivHex}
 	ctx := context.Background()
 	if _, err := c.Send(ctx, w, "not-an-address", "1000"); err == nil {

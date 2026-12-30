@@ -29,10 +29,15 @@ agents know the boundaries before relying on them.
 - **Public-API dependence** (ADR 0006): balance/history/withdraw need
   internet access and are subject to public-endpoint rate limits and
   outages. Endpoints are configurable (`--mempool-url`, `--eth-rpc-url`,
-  `--eth-explorer-api`, `--sol-rpc-url`) so self-hosted replacements can
-  be substituted; the chain-ID/genesis checks still apply.
-- **Ethereum history via keyless Blockscout v2**: convenient but
-  rate-limited; an Etherscan-compatible endpoint (API key required) can be
+  `--eth-explorer-api`, `--eth-sepolia-rpc-url`,
+  `--eth-sepolia-history-api`, `--base-sepolia-rpc-url`,
+  `--base-sepolia-explorer-api`, `--sol-rpc-url`) so self-hosted
+  replacements can be substituted; the chain-ID/genesis checks still apply.
+- **Ethereum history via keyless explorer APIs** (ADR 0009): Hoodi and Base
+  Sepolia use Blockscout v2 instances; Sepolia uses the keyless Routescan
+  Etherscan-compatible API because `eth-sepolia.blockscout.com` refuses
+  non-browser clients (HTTP 403, verified 2026-12-30). All are rate-limited
+  third parties; an Etherscan-compatible endpoint (API key required) can be
   configured instead.
 - **Single-process store**: `wallets.json` is guarded by an in-process
   mutex and atomic renames; running two server instances against the same

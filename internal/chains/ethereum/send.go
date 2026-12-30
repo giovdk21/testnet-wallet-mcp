@@ -109,7 +109,7 @@ func (c *chain) Send(ctx context.Context, w *chains.Wallet, to string, amountBas
 
 	// 5-7. Build the signing payload, sign, serialize, broadcast.
 	fields := txFields{
-		chainID:  ChainID,
+		chainID:  c.network.ChainID,
 		nonce:    nonce,
 		priority: priority,
 		maxFee:   maxFee,

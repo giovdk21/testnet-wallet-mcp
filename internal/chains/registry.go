@@ -10,11 +10,15 @@ import (
 // Config carries endpoint configuration used when building chains
 // (ADR 0006). Empty fields mean "use the chain package default".
 type Config struct {
-	MempoolBaseURL string // Bitcoin testnet3/4 REST API base, e.g. https://mempool.space
-	ETHRPCURL      string // Ethereum Hoodi JSON-RPC endpoint
-	ETHExplorerAPI string // Ethereum Hoodi explorer API base (Blockscout v2)
-	SOLRPCURL      string // Solana cluster JSON-RPC endpoint
-	ZECAPIURL      string // Zcash testnet explorer API base (ADR 0008)
+	MempoolBaseURL         string // Bitcoin testnet3/4 REST API base, e.g. https://mempool.space
+	ETHRPCURL              string // Ethereum Hoodi JSON-RPC endpoint
+	ETHExplorerAPI         string // Ethereum Hoodi explorer API base (Blockscout v2)
+	SOLRPCURL              string // Solana cluster JSON-RPC endpoint
+	ZECAPIURL              string // Zcash testnet explorer API base (ADR 0008)
+	ETHSepoliaRPCURL       string // Ethereum Sepolia JSON-RPC endpoint (ADR 0009)
+	ETHSepoliaHistoryAPI   string // Ethereum Sepolia history API base (ADR 0009)
+	BaseSepoliaRPCURL      string // Base Sepolia JSON-RPC endpoint (ADR 0009)
+	BaseSepoliaExplorerAPI string // Base Sepolia explorer API base (ADR 0009)
 }
 
 // Factory builds a Chain from endpoint configuration.

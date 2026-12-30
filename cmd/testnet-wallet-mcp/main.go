@@ -1,6 +1,7 @@
 // Command testnet-wallet-mcp runs a local MCP server that exposes a simple
-// testnet-only crypto wallet (Bitcoin testnet3/testnet4, Ethereum Hoodi,
-// Solana testnet) to AI agents over stdio.
+// testnet-only crypto wallet (Bitcoin testnet3/testnet4, Ethereum Hoodi /
+// Sepolia / Base Sepolia, Solana testnet, Zcash testnet) to AI agents over
+// stdio.
 //
 // Subcommands:
 //
@@ -93,6 +94,14 @@ func runServe(args []string) int {
 		"Ethereum Hoodi JSON-RPC endpoint (env ETH_RPC_URL)")
 	ethExplorerAPI := flags.String("eth-explorer-api", envOr("ETH_EXPLORER_API", "https://eth-hoodi.blockscout.com/api/v2"),
 		"Ethereum Hoodi Blockscout v2 API base (env ETH_EXPLORER_API)")
+	ethSepoliaRPCURL := flags.String("eth-sepolia-rpc-url", envOr("ETH_SEPOLIA_RPC_URL", "https://ethereum-sepolia.publicnode.com"),
+		"Ethereum Sepolia JSON-RPC endpoint (env ETH_SEPOLIA_RPC_URL)")
+	ethSepoliaHistoryAPI := flags.String("eth-sepolia-history-api", envOr("ETH_SEPOLIA_HISTORY_API", "https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api"),
+		"Ethereum Sepolia history API base, Etherscan-compatible (env ETH_SEPOLIA_HISTORY_API)")
+	baseSepoliaRPCURL := flags.String("base-sepolia-rpc-url", envOr("BASE_SEPOLIA_RPC_URL", "https://sepolia.base.org"),
+		"Base Sepolia JSON-RPC endpoint (env BASE_SEPOLIA_RPC_URL)")
+	baseSepoliaExplorerAPI := flags.String("base-sepolia-explorer-api", envOr("BASE_SEPOLIA_EXPLORER_API", "https://base-sepolia.blockscout.com/api/v2"),
+		"Base Sepolia Blockscout v2 API base (env BASE_SEPOLIA_EXPLORER_API)")
 	solRPCURL := flags.String("sol-rpc-url", envOr("SOL_RPC_URL", "https://api.testnet.solana.com"),
 		"Solana cluster JSON-RPC endpoint (env SOL_RPC_URL; use https://api.devnet.solana.com for devnet)")
 	if err := flags.Parse(args); err != nil {
@@ -103,10 +112,14 @@ func runServe(args []string) int {
 	}
 
 	cfg := chains.Config{
-		MempoolBaseURL: *mempoolURL,
-		ETHRPCURL:      *ethRPCURL,
-		ETHExplorerAPI: *ethExplorerAPI,
-		SOLRPCURL:      *solRPCURL,
+		MempoolBaseURL:         *mempoolURL,
+		ETHRPCURL:              *ethRPCURL,
+		ETHExplorerAPI:         *ethExplorerAPI,
+		SOLRPCURL:              *solRPCURL,
+		ETHSepoliaRPCURL:       *ethSepoliaRPCURL,
+		ETHSepoliaHistoryAPI:   *ethSepoliaHistoryAPI,
+		BaseSepoliaRPCURL:      *baseSepoliaRPCURL,
+		BaseSepoliaExplorerAPI: *baseSepoliaExplorerAPI,
 	}
 	store, err := wallet.Open(filepath.Join(*dataDir, "wallets.json"))
 	if err != nil {
@@ -135,12 +148,16 @@ const usage = `testnet-wallet-mcp — local MCP server exposing a testnet-only c
 Usage:
   testnet-wallet-mcp [serve] [--data-dir <dir>] [--mempool-url <url>]
                      [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>]
+                     [--eth-sepolia-rpc-url <url>] [--eth-sepolia-history-api <url>]
+                     [--base-sepolia-rpc-url <url>] [--base-sepolia-explorer-api <url>]
                                                      run the MCP server over stdio (serve is the default)
   testnet-wallet-mcp help                           show this help
   testnet-wallet-mcp --version                      print the version and exit
 
 Supported chains: tbtc (Bitcoin testnet3), tbtc4 (Bitcoin testnet4),
-eth-hoodi (Ethereum Hoodi), sol-testnet (Solana testnet).
+eth-hoodi (Ethereum Hoodi), eth-sepolia (Ethereum Sepolia),
+base-sepolia (Base Sepolia), sol-testnet (Solana testnet),
+zec-testnet (Zcash testnet, transparent-only).
 
 Flags (env fallback in parentheses):
   --data-dir          (TESTNET_WALLET_DATA_DIR, default ~/.testnet-wallet-mcp)
@@ -148,6 +165,10 @@ Flags (env fallback in parentheses):
   --eth-rpc-url       (ETH_RPC_URL, default https://ethereum-hoodi-rpc.publicnode.com)
   --eth-explorer-api  (ETH_EXPLORER_API, default https://eth-hoodi.blockscout.com/api/v2)
   --sol-rpc-url       (SOL_RPC_URL, default https://api.testnet.solana.com)
+  --eth-sepolia-rpc-url     (ETH_SEPOLIA_RPC_URL, default https://ethereum-sepolia.publicnode.com)
+  --eth-sepolia-history-api (ETH_SEPOLIA_HISTORY_API, default https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api)
+  --base-sepolia-rpc-url     (BASE_SEPOLIA_RPC_URL, default https://sepolia.base.org)
+  --base-sepolia-explorer-api (BASE_SEPOLIA_EXPLORER_API, default https://base-sepolia.blockscout.com/api/v2)
 
 WARNING: testnet only, plaintext keys stored in the data dir
 (default ~/.testnet-wallet-mcp/wallets.json, mode 0600), no MFA.

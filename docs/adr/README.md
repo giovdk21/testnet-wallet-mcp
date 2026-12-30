@@ -19,3 +19,4 @@ the index.
 | [0006](0006-public-apis-no-nodes.md) | Chain data over public HTTPS APIs, no local nodes | accepted |
 | [0007](0007-mcp-chain-metadata.md) | MCP outputs state blockchain, network, and cryptocurrency explicitly | accepted |
 | [0008](0008-zcash-testnet-transparent.md) | Zcash testnet support, transparent-only | accepted |
+| [0009](0009-evm-testnets-sepolia-base-sepolia.md) | EVM testnet expansion: Sepolia and Base Sepolia, parameterized ethereum package | accepted |

@@ -26,6 +26,8 @@ wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
 | `tbtc`        | Bitcoin testnet3       | secp256k1  | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet/api` |
 | `tbtc4`       | Bitcoin testnet4 (BIP-94) | secp256k1 | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet4/api` |
 | `eth-hoodi`   | Ethereum Hoodi (chain ID 560048) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
+| `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Routescan (Etherscan-compatible) |
+| `base-sepolia` | Base Sepolia (chain ID 84532) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
 | `sol-testnet` | Solana testnet (devnet selectable) | ed25519 | base58 pubkey | 9 (lamport) | Solana JSON-RPC |
 
 Wallet model (ADR 0005): one random 32-byte private key per wallet, one
@@ -41,7 +43,7 @@ cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), --version
 cmd/dep-age-gate/                  supply-chain gate (copied from git-broker-mcp)
 internal/chains/                   Chain interface, registry, Wallet/Tx types, amount math
 internal/chains/bitcoin/           testnet3 + testnet4 (one implementation, network parameter)
-internal/chains/ethereum/          Hoodi
+internal/chains/ethereum/          Hoodi + Sepolia + Base Sepolia (one implementation, network parameter, ADR 0009)
 internal/chains/solana/            testnet (devnet via config)
 internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
 internal/rpc/                      minimal JSON-RPC 2.0 + GET-JSON HTTPS helpers (stdlib only)
@@ -66,6 +68,9 @@ const (
     IDTBTC4 ID = "tbtc4"       // Bitcoin testnet4 (BIP-94)
     IDETH   ID = "eth-hoodi"   // Ethereum Hoodi, chain ID 560048
     IDSOL   ID = "sol-testnet" // Solana testnet
+    IDZEC   ID = "zec-testnet" // Zcash testnet, transparent-only (ADR 0008)
+    IDETHSEP ID = "eth-sepolia"   // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
+    IDBASESEP ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
 )
 
 // Wallet is one stored wallet: a single random private key + its address.
@@ -213,6 +218,10 @@ Flags on `serve` (env fallbacks in parentheses):
   uses `<base>/testnet/api`, testnet4 `<base>/testnet4/api`
 - `--eth-rpc-url` (`ETH_RPC_URL`, default `https://ethereum-hoodi-rpc.publicnode.com`)
 - `--eth-explorer-api` (`ETH_EXPLORER_API`, default `https://eth-hoodi.blockscout.com/api/v2`)
+- `--eth-sepolia-rpc-url` (`ETH_SEPOLIA_RPC_URL`, default `https://ethereum-sepolia.publicnode.com`)
+- `--eth-sepolia-history-api` (`ETH_SEPOLIA_HISTORY_API`, default `https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api`)
+- `--base-sepolia-rpc-url` (`BASE_SEPOLIA_RPC_URL`, default `https://sepolia.base.org`)
+- `--base-sepolia-explorer-api` (`BASE_SEPOLIA_EXPLORER_API`, default `https://base-sepolia.blockscout.com/api/v2`)
 - `--sol-rpc-url` (`SOL_RPC_URL`, default `https://api.testnet.solana.com`;
   use `https://api.devnet.solana.com` for devnet)
 
