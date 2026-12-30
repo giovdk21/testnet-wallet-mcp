@@ -4,13 +4,25 @@ Architecture and the package-level contracts every implementation task works
 against. Decisions are recorded in [docs/adr/](adr/README.md); this document
 is the *what*, the ADRs are the *why*.
 
+## Terminology
+
+- **Chain data access layer** — this project's outbound, unauthenticated
+  HTTPS calls to public blockchain APIs (balance, history, broadcast;
+  ADR 0006). Implemented in `internal/rpc` + the per-chain clients.
+- **Data plane / capability URL** — a git-broker-mcp concept (single-use
+  credential URLs for bulk git transfers between agent client and broker
+  host). *Not used in this project*; the term is avoided here to prevent
+  confusion.
+- **Dual-history sync** — the broker linking model: host and client commit
+  SHAs never match; sync is verified at the tree-hash level.
+
 ## Scope
 
 A local MCP server (stdio transport) exposing a simple testnet-only crypto
 wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
 
-| Chain ID      | Network                | Key curve  | Address format        | Decimals | Data plane (ADR 0006) |
-|---------------|------------------------|------------|-----------------------|----------|----------------------|
+| Chain ID      | Network                | Key curve  | Address format        | Decimals | Chain data access (ADR 0006) |
+|---------------|------------------------|------------|-----------------------|----------|------------------------------|
 | `tbtc`        | Bitcoin testnet3       | secp256k1  | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet/api` |
 | `tbtc4`       | Bitcoin testnet4 (BIP-94) | secp256k1 | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet4/api` |
 | `eth-hoodi`   | Ethereum Hoodi (chain ID 560048) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |

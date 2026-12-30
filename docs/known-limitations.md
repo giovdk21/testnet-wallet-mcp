@@ -1,0 +1,48 @@
+# Known limitations
+
+Mutable operational doc (unlike ADRs, this file changes over time).
+Architectural *decisions* live in [docs/adr/](adr/README.md); this file
+records what the current implementation does **not** do, so users and
+agents know the boundaries before relying on them.
+
+## Current implementation
+
+- **`withdraw` has not broadcast a live transaction yet.** Signing is
+  pinned by published test vectors (BIP-143 reproduced byte-for-byte,
+  EIP-1559 golden vector, RFC 8032), and input validation is E2E-tested,
+  but the first real broadcast may surface network-level issues (fee
+  estimation, UTXO selection, RPC quirks). Treat first live withdraws as
+  shakeout tests with small amounts.
+- **Solana testnet is periodically reset** by the Solana Foundation (it is
+  a validator stress-test network). Keys stay valid, but balances and
+  history reset. Use `--sol-rpc-url https://api.devnet.solana.com` for the
+  stable devnet sandbox. Related: the hard-coded genesis hashes were
+  verified live at implementation time; a testnet reset changes the
+  testnet genesis hash, so the constant in `internal/chains/solana` may
+  need updating after a reset.
+- **Plaintext key storage** (ADR 0003): anyone with read access to the
+  data directory can spend the funds. Trusted-machine threat model only;
+  no protection against host malware or a compromised MCP client.
+- **One address per wallet, no HD derivation, no seed phrase** (ADR 0005):
+  backup = copy `wallets.json` or export the key; address reuse is
+  inherent.
+- **Public-API dependence** (ADR 0006): balance/history/withdraw need
+  internet access and are subject to public-endpoint rate limits and
+  outages. Endpoints are configurable (`--mempool-url`, `--eth-rpc-url`,
+  `--eth-explorer-api`, `--sol-rpc-url`) so self-hosted replacements can
+  be substituted; the chain-ID/genesis checks still apply.
+- **Ethereum history via keyless Blockscout v2**: convenient but
+  rate-limited; an Etherscan-compatible endpoint (API key required) can be
+  configured instead.
+- **Single-process store**: `wallets.json` is guarded by an in-process
+  mutex and atomic renames; running two server instances against the same
+  data directory concurrently is not supported.
+
+## Planned scope (chains under consideration, not yet implemented)
+
+- **Zcash testnet (TAZ), transparent-only** — if added, transparent
+  (`tm…`) addresses are **fully publicly visible on-chain**: no shielded
+  privacy. Counterparties/faucets must support transparent addresses;
+  shielded-only counterparties (`z…`/`u…`) would be unreachable. Shielded
+  (Sapling/Orchard) support is out of scope (zk-SNARK proving stack,
+  contradicts ADR 0004). See the ADR written when/if this chain is added.

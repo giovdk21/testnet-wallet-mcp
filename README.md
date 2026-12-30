@@ -109,10 +109,12 @@ The structure mirrors [git-broker-mcp](https://github.com/giovdk21/git-broker-mc
 ## Docs
 
 - [`docs/design.md`](docs/design.md) — architecture, package contracts, tool
-  schemas, configuration.
+  schemas, configuration, terminology.
+- [`docs/known-limitations.md`](docs/known-limitations.md) — known
+  limitations, including planned-scope notes for chains under consideration.
 - [`docs/adr/`](docs/adr/README.md) — architecture decisions: language (Go),
   testnet-only enforcement, key storage/threat model, minimal dependencies,
-  wallet model, public-API data plane.
+  wallet model, chain data access over public APIs.
 
 ## Status
 
