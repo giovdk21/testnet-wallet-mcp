@@ -1,0 +1,31 @@
+on: [push, pull_request]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        go: ['1.27.x']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Format check
+        shell: bash
+        run: test -z "$(gofmt -l .)"
+      - name: Vet and test
+        run: go vet ./... && go test ./...
+      - name: Race detector (needs cgo/gcc — ubuntu runner has it)
+        if: matrix.os == 'ubuntu-latest'
+        run: go test -race ./...
+      - name: Dependency age gate (releases must be >= 14 days old)
+        if: matrix.os == 'ubuntu-latest'
+        run: go run ./cmd/dep-age-gate -age 336h
+      - name: Build
+        run: go build ./cmd/testnet-wallet-mcp

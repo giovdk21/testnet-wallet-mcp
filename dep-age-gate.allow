@@ -1,0 +1,3 @@
+# Reviewed exceptions for the dep-age-gate (see cmd/dep-age-gate).
+# Format: module@version until=YYYY-MM-DD reason="..."
+# Entries expire automatically; delete them once the hygiene warnings appear.

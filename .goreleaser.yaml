@@ -1,0 +1,44 @@
+# GoReleaser configuration. Docs: https://goreleaser.com/customization/
+# Pre-release: tag v0.1.0-rc.1 (prerelease: auto marks suffix tags as pre-releases).
+# Stable:      tag v0.1.0.
+version: 2
+
+release:
+  prerelease: auto
+
+builds:
+  - main: ./cmd/testnet-wallet-mcp
+    binary: testnet-wallet-mcp
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.Version={{ .Version }}
+
+# Pin the archive formats explicitly rather than relying on GoReleaser
+# defaults: tar.gz everywhere, zip on Windows.
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  # Deterministic local git log (this repo has no PRs, so GitHub-mode notes
+  # fall back to raw commits anyway). Message-only entries: no SHAs, no
+  # author names/emails. The release skill prepends a curated "New in this
+  # release" summary and keeps this list as the "What's Changed" section.
+  use: git
+  format: "{{ .Message }}"
+  filters:
+    exclude:
+      - "^gofmt:"
