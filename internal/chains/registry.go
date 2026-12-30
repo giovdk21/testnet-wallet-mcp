@@ -7,53 +7,69 @@ import (
 	"sync"
 )
 
+// Config carries endpoint configuration used when building chains
+// (ADR 0006). Empty fields mean "use the chain package default".
+type Config struct {
+	MempoolBaseURL string // Bitcoin testnet3/4 REST API base, e.g. https://mempool.space
+	ETHRPCURL      string // Ethereum Hoodi JSON-RPC endpoint
+	ETHExplorerAPI string // Ethereum Hoodi explorer API base (Blockscout v2)
+	SOLRPCURL      string // Solana cluster JSON-RPC endpoint
+}
+
+// Factory builds a Chain from endpoint configuration.
+type Factory func(cfg Config) Chain
+
 var (
 	registryMu sync.RWMutex
-	registry   = map[ID]Chain{}
+	factories  = map[ID]Factory{}
 )
 
-// Register adds a chain to the default registry. It is called from chain
-// package init() functions and panics on duplicate IDs (a programming error).
-func Register(c Chain) {
+// RegisterFactory adds a chain factory to the default registry. It is called
+// from chain package init() functions and panics on duplicate IDs (a
+// programming error).
+func RegisterFactory(id ID, f Factory) {
 	registryMu.Lock()
 	defer registryMu.Unlock()
-	if _, dup := registry[c.ID()]; dup {
-		panic("chains: duplicate registration of chain " + string(c.ID()))
+	if _, dup := factories[id]; dup {
+		panic("chains: duplicate registration of chain " + string(id))
 	}
-	registry[c.ID()] = c
+	factories[id] = f
 }
 
-// Get returns the registered chain for id, or an error listing the
-// supported IDs.
-func Get(id ID) (Chain, error) {
+// Get builds the chain for id with the given endpoint configuration, or
+// returns an error listing the supported IDs.
+func Get(id ID, cfg Config) (Chain, error) {
 	registryMu.RLock()
-	defer registryMu.RUnlock()
-	c, ok := registry[id]
+	f, ok := factories[id]
+	registryMu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("unknown chain %q (supported: %s)", string(id), knownIDsLocked())
+		return nil, fmt.Errorf("unknown chain %q (supported: %s)", string(id), strings.Join(IDStrings(), ", "))
 	}
-	return c, nil
+	return f(cfg), nil
 }
 
-// All returns all registered chains, sorted by ID.
-func All() []Chain {
-	registryMu.RLock()
-	defer registryMu.RUnlock()
-	out := make([]Chain, 0, len(registry))
-	for _, c := range registry {
+// All builds every registered chain with the given configuration, sorted by
+// chain ID.
+func All(cfg Config) []Chain {
+	var out []Chain
+	for _, idStr := range IDStrings() {
+		c, err := Get(ID(idStr), cfg)
+		if err != nil {
+			continue // cannot happen: IDs come from the registry itself
+		}
 		out = append(out, c)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
 	return out
 }
 
-// knownIDsLocked returns the sorted, comma-separated registered IDs.
-// Callers must hold registryMu.
-func knownIDsLocked() string {
-	ids := make([]string, 0, len(registry))
-	for id := range registry {
+// IDStrings returns the registered chain IDs as sorted strings.
+func IDStrings() []string {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+	ids := make([]string, 0, len(factories))
+	for id := range factories {
 		ids = append(ids, string(id))
 	}
 	sort.Strings(ids)
-	return strings.Join(ids, ", ")
+	return ids
 }

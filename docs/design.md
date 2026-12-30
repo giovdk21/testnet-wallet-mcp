@@ -77,7 +77,8 @@ type Tx struct {
     FeeBase       string    `json:"fee_base"`
     Time          time.Time `json:"time"`
     Incoming      bool      `json:"incoming"`
-    Confirmations int64     `json:"confirmations"`
+    Confirmations int64     `json:"confirmations"` // 0 when unknown (e.g. Solana)
+    Status        string    `json:"status,omitempty"` // "confirmed"/"finalized"/"pending"/"failed"
 }
 
 // Chain is the contract every chain package implements.
@@ -103,12 +104,27 @@ type Chain interface {
     ExplorerTxURL(txHash string) string
 }
 
-// Register adds a chain to the default registry (called from chain package init()).
-func Register(c Chain)
-// Get returns a registered chain by ID.
-func Get(id ID) (Chain, error)
-// All returns all registered chains, sorted by ID.
-func All() []Chain
+// Config carries endpoint configuration used when building chains (ADR 0006).
+// Empty fields mean "use the chain package default".
+type Config struct {
+    MempoolBaseURL string // e.g. https://mempool.space
+    ETHRPCURL      string
+    ETHExplorerAPI string
+    SOLRPCURL      string
+}
+
+// Factory builds a Chain from endpoint configuration.
+type Factory func(cfg Config) Chain
+
+// RegisterFactory adds a chain factory to the default registry (called from
+// chain package init()).
+func RegisterFactory(id ID, f Factory)
+// Get builds the chain for id with the given endpoint configuration.
+func Get(id ID, cfg Config) (Chain, error)
+// All builds every registered chain with the given configuration, sorted by ID.
+func All(cfg Config) []Chain
+// IDStrings returns the registered chain IDs as sorted strings.
+func IDStrings() []string
 
 // Amount helpers (decimal strings, big.Int based — never floats):
 // ParseAmount converts a display-unit decimal string ("0.001") to base units.
@@ -147,7 +163,7 @@ type Store struct { /* mu sync.Mutex; path string; wallets []*chains.Wallet */ }
 func Open(path string) (*Store, error)      // creates dir 0700 + file 0600 if missing
 func (s *Store) Add(w *chains.Wallet) error  // assigns ID "<chain>-<n>", atomic save (tmp+rename)
 func (s *Store) List(chain chains.ID) []*chains.Wallet
- func (s *Store) Get(id string) (*chains.Wallet, error)
+func (s *Store) Get(id string) (*chains.Wallet, error)
 ```
 
 File format: `{"version": 1, "wallets": [...]}`. Writes are atomic

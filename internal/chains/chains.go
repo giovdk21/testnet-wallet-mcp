@@ -54,7 +54,8 @@ type Tx struct {
 	FeeBase       string    `json:"fee_base"`
 	Time          time.Time `json:"time"`
 	Incoming      bool      `json:"incoming"`
-	Confirmations int64     `json:"confirmations"`
+	Confirmations int64     `json:"confirmations"` // 0 when unknown (e.g. Solana)
+	Status        string    `json:"status,omitempty"` // e.g. "confirmed", "finalized", "pending", "failed"
 }
 
 // Chain is the contract every chain package implements. All amounts cross
