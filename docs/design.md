@@ -151,12 +151,12 @@ Server name `testnet-wallet-mcp`, stdio transport (go-sdk). Six tools:
 
 | Tool | Input | Output (summary) |
 |---|---|---|
-| `list_wallets` | `{chain?: string, include_balance?: bool}` | wallets with id/chain/label/address (+balance when asked) |
-| `create_wallet` | `{chain: enum[tbtc,tbtc4,eth-hoodi,sol-testnet], label?: string}` | the new wallet incl. address |
-| `get_balance` | `{wallet_id: string}` | balance in display + base units |
-| `list_transactions` | `{wallet_id: string, limit?: int (default 10, max 50)}` | txs newest first, amounts in display + base units |
-| `deposit` | `{wallet_id: string}` | deposit address, payment URI, per-chain instructions |
-| `withdraw` | `{wallet_id: string, to: string, amount: string (display units)}` | tx hash + explorer URL after broadcast |
+| `list_wallets` | `{chain?: string, include_balance?: bool}` | wallets with id/chain/label/address + blockchain/network/currency metadata (ADR 0007) (+balance when asked) |
+| `create_wallet` | `{chain: string (registry enum, described with blockchain+currency in the tool description), label?: string}` | the new wallet incl. address + metadata (ADR 0007) |
+| `get_balance` | `{wallet_id: string}` | balance in display + base units + chain metadata (ADR 0007) |
+| `list_transactions` | `{wallet_id: string, limit?: int (default 10, max 50)}` | txs newest first, amounts in display + base units + chain metadata (ADR 0007) |
+| `deposit` | `{wallet_id: string}` | deposit address, payment URI, instructions naming blockchain+network+currency (ADR 0007) |
+| `withdraw` | `{wallet_id: string, to: string, amount: string (display units of the wallet's currency)}` | tx hash + explorer URL + chain metadata (ADR 0007) |
 
 Rules for tool handlers:
 
@@ -165,6 +165,9 @@ Rules for tool handlers:
 - `withdraw` validates `to` with `Chain.ValidateAddress` before building.
 - Errors are returned as MCP tool errors with a short human-readable message;
   never include private key material in any output or error.
+- Wallet-bearing outputs carry `blockchain`, `network`, `currency`,
+  `currency_name` from `Chain.Info()` (ADR 0007); `deposit` instructions
+  name all three explicitly.
 - `deposit` returns: address, a payment URI (`bitcoin:<addr>`,
   `ethereum:<addr>`, `<addr>` for solana) and a one-line instruction string.
 

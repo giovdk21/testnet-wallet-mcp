@@ -21,16 +21,21 @@ import (
 
 // ListWalletsInput is the input of the list_wallets tool.
 type ListWalletsInput struct {
-	Chain          string `json:"chain,omitempty" jsonschema:"Filter by chain ID (tbtc, tbtc4, eth-hoodi, sol-testnet); empty lists all chains"`
+	Chain          string `json:"chain,omitempty" jsonschema:"Filter by chain ID (see the tool description for the list with blockchain and currency); empty lists all chains"`
 	IncludeBalance bool   `json:"include_balance,omitempty" jsonschema:"Fetch the confirmed on-chain balance for each wallet (requires network access)"`
 }
 
 // WalletInfo is the public view of one wallet. It has no field for the
-// private key by construction (ADR 0003).
+// private key by construction (ADR 0003). Blockchain, network, and
+// cryptocurrency identification is explicit per ADR 0007.
 type WalletInfo struct {
 	ID           string `json:"id" jsonschema:"Wallet ID assigned by the store, e.g. tbtc-1"`
 	Chain        string `json:"chain" jsonschema:"Chain ID, e.g. tbtc"`
 	ChainName    string `json:"chain_name" jsonschema:"Human-readable network name, e.g. Bitcoin testnet3"`
+	Blockchain   string `json:"blockchain" jsonschema:"Blockchain name, e.g. Bitcoin, Ethereum, Solana, Zcash (ADR 0007)"`
+	Network      string `json:"network" jsonschema:"Network name, e.g. testnet3, testnet4, Hoodi, Sepolia, signet"`
+	Currency     string `json:"currency" jsonschema:"Cryptocurrency ticker, e.g. TBTC, ETH, SOL, TAZ"`
+	CurrencyName string `json:"currency_name" jsonschema:"Cryptocurrency full name, e.g. Testnet Bitcoin, Testnet ETH"`
 	Label        string `json:"label,omitempty" jsonschema:"Optional user label"`
 	Address      string `json:"address" jsonschema:"The wallet's address (also its deposit address)"`
 	Balance      string `json:"balance,omitempty" jsonschema:"Confirmed balance in display units; only when include_balance is set and the fetch succeeded"`
@@ -65,10 +70,15 @@ func ListWallets(d *Deps) gomcp.ToolHandlerFor[ListWalletsInput, ListWalletsOutp
 			c, err := d.chain(w.Chain)
 			if err != nil {
 				// Wallet of an unresolvable chain: still list it, with the
-				// raw chain ID as the name and no balance.
+				// raw chain ID as the name and no balance or metadata.
 				info.ChainName = string(w.Chain)
 			} else {
 				info.ChainName = c.DisplayName()
+				meta := c.Info()
+				info.Blockchain = meta.Blockchain
+				info.Network = meta.Network
+				info.Currency = meta.Currency
+				info.CurrencyName = meta.CurrencyName
 				if in.IncludeBalance {
 					base, err := c.Balance(ctx, w.Address)
 					if err != nil {
@@ -91,7 +101,7 @@ func ListWallets(d *Deps) gomcp.ToolHandlerFor[ListWalletsInput, ListWalletsOutp
 
 // CreateWalletInput is the input of the create_wallet tool.
 type CreateWalletInput struct {
-	Chain string `json:"chain" jsonschema:"Chain ID: tbtc, tbtc4, eth-hoodi, or sol-testnet"`
+	Chain string `json:"chain" jsonschema:"Chain ID — see the tool description for the supported list with blockchain, network, and cryptocurrency"`
 	Label string `json:"label,omitempty" jsonschema:"Optional human-readable label for the wallet"`
 }
 
@@ -133,11 +143,15 @@ type GetBalanceInput struct {
 
 // GetBalanceOutput is the result of get_balance.
 type GetBalanceOutput struct {
-	WalletID    string `json:"wallet_id" jsonschema:"Wallet ID"`
-	Chain       string `json:"chain" jsonschema:"Chain ID"`
-	Address     string `json:"address" jsonschema:"Wallet address"`
-	Balance     string `json:"balance" jsonschema:"Confirmed balance in display units"`
-	BalanceBase string `json:"balance_base" jsonschema:"Confirmed balance in base units (sat/wei/lamport)"`
+	WalletID     string `json:"wallet_id" jsonschema:"Wallet ID"`
+	Chain        string `json:"chain" jsonschema:"Chain ID"`
+	Blockchain   string `json:"blockchain" jsonschema:"Blockchain name (ADR 0007)"`
+	Network      string `json:"network" jsonschema:"Network name"`
+	Currency     string `json:"currency" jsonschema:"Cryptocurrency ticker"`
+	CurrencyName string `json:"currency_name" jsonschema:"Cryptocurrency full name"`
+	Address      string `json:"address" jsonschema:"Wallet address"`
+	Balance      string `json:"balance" jsonschema:"Confirmed balance in display units"`
+	BalanceBase  string `json:"balance_base" jsonschema:"Confirmed balance in base units (sat/wei/lamport)"`
 }
 
 // GetBalance returns the get_balance handler.
@@ -157,11 +171,15 @@ func GetBalance(d *Deps) gomcp.ToolHandlerFor[GetBalanceInput, GetBalanceOutput]
 			return nil, out, fmt.Errorf("get balance: %w", err)
 		}
 		out = GetBalanceOutput{
-			WalletID:    w.ID,
-			Chain:       string(w.Chain),
-			Address:     w.Address,
-			Balance:     chains.FormatAmount(base, c.Decimals()),
-			BalanceBase: base,
+			WalletID:     w.ID,
+			Chain:        string(w.Chain),
+			Blockchain:   c.Info().Blockchain,
+			Network:      c.Info().Network,
+			Currency:     c.Info().Currency,
+			CurrencyName: c.Info().CurrencyName,
+			Address:      w.Address,
+			Balance:      chains.FormatAmount(base, c.Decimals()),
+			BalanceBase:  base,
 		}
 		return nil, out, nil
 	}
@@ -193,6 +211,11 @@ type TxInfo struct {
 // ListTransactionsOutput is the result of list_transactions.
 type ListTransactionsOutput struct {
 	WalletID     string   `json:"wallet_id" jsonschema:"Wallet ID"`
+	Chain        string   `json:"chain" jsonschema:"Chain ID"`
+	Blockchain   string   `json:"blockchain" jsonschema:"Blockchain name (ADR 0007)"`
+	Network      string   `json:"network" jsonschema:"Network name"`
+	Currency     string   `json:"currency" jsonschema:"Cryptocurrency ticker; amounts are denominated in it"`
+	CurrencyName string   `json:"currency_name" jsonschema:"Cryptocurrency full name"`
 	Transactions []TxInfo `json:"transactions" jsonschema:"Transactions, newest first"`
 }
 
@@ -220,6 +243,11 @@ func ListTransactions(d *Deps) gomcp.ToolHandlerFor[ListTransactionsInput, ListT
 			return nil, out, fmt.Errorf("list transactions: %w", err)
 		}
 		out.WalletID = w.ID
+		out.Chain = string(w.Chain)
+		out.Blockchain = c.Info().Blockchain
+		out.Network = c.Info().Network
+		out.Currency = c.Info().Currency
+		out.CurrencyName = c.Info().CurrencyName
 		for _, tx := range txs {
 			out.Transactions = append(out.Transactions, TxInfo{
 				Hash:          tx.Hash,
@@ -251,9 +279,13 @@ type DepositOutput struct {
 	WalletID     string `json:"wallet_id" jsonschema:"Wallet ID"`
 	Chain        string `json:"chain" jsonschema:"Chain ID"`
 	ChainName    string `json:"chain_name" jsonschema:"Human-readable network name"`
+	Blockchain   string `json:"blockchain" jsonschema:"Blockchain name (ADR 0007)"`
+	Network      string `json:"network" jsonschema:"Network name"`
+	Currency     string `json:"currency" jsonschema:"Cryptocurrency ticker to send, e.g. TBTC, ETH, TAZ"`
+	CurrencyName string `json:"currency_name" jsonschema:"Cryptocurrency full name"`
 	Address      string `json:"address" jsonschema:"Deposit address"`
 	URI          string `json:"uri" jsonschema:"Payment URI: bitcoin:<addr> for tbtc/tbtc4, ethereum:<addr> for eth-hoodi, plain <addr> for sol-testnet"`
-	Instructions string `json:"instructions" jsonschema:"One short human sentence on how to fund this wallet"`
+	Instructions string `json:"instructions" jsonschema:"One short human sentence naming the blockchain, network, and cryptocurrency to send"`
 }
 
 // Deposit returns the deposit handler.
@@ -268,11 +300,15 @@ func Deposit(d *Deps) gomcp.ToolHandlerFor[DepositInput, DepositOutput] {
 		if err != nil {
 			return nil, out, unknownChainErr(w.Chain)
 		}
-		uri, instructions := depositDetails(c.ID(), w.Address)
+		uri, instructions := depositDetails(c, w.Address)
 		out = DepositOutput{
 			WalletID:     w.ID,
 			Chain:        string(w.Chain),
 			ChainName:    c.DisplayName(),
+			Blockchain:   c.Info().Blockchain,
+			Network:      c.Info().Network,
+			Currency:     c.Info().Currency,
+			CurrencyName: c.Info().CurrencyName,
 			Address:      w.Address,
 			URI:          uri,
 			Instructions: instructions,
@@ -292,13 +328,17 @@ type WithdrawInput struct {
 
 // WithdrawOutput is the result of withdraw.
 type WithdrawOutput struct {
-	TxHash      string `json:"tx_hash" jsonschema:"Broadcast transaction hash"`
-	Chain       string `json:"chain" jsonschema:"Chain ID"`
-	From        string `json:"from" jsonschema:"Sender address (the wallet)"`
-	To          string `json:"to" jsonschema:"Recipient address"`
-	Amount      string `json:"amount" jsonschema:"Amount in display units"`
-	AmountBase  string `json:"amount_base" jsonschema:"Amount in base units (sat/wei/lamport)"`
-	ExplorerURL string `json:"explorer_url" jsonschema:"Human-facing explorer URL for the transaction"`
+	TxHash       string `json:"tx_hash" jsonschema:"Broadcast transaction hash"`
+	Chain        string `json:"chain" jsonschema:"Chain ID"`
+	Blockchain   string `json:"blockchain" jsonschema:"Blockchain name (ADR 0007)"`
+	Network      string `json:"network" jsonschema:"Network name"`
+	Currency     string `json:"currency" jsonschema:"Cryptocurrency ticker; the amount is denominated in it"`
+	CurrencyName string `json:"currency_name" jsonschema:"Cryptocurrency full name"`
+	From         string `json:"from" jsonschema:"Sender address (the wallet)"`
+	To           string `json:"to" jsonschema:"Recipient address"`
+	Amount       string `json:"amount" jsonschema:"Amount in display units of the wallet's currency"`
+	AmountBase   string `json:"amount_base" jsonschema:"Amount in base units (sat/wei/lamport)"`
+	ExplorerURL  string `json:"explorer_url" jsonschema:"Human-facing explorer URL for the transaction"`
 }
 
 // Withdraw returns the withdraw handler.
@@ -328,13 +368,17 @@ func Withdraw(d *Deps) gomcp.ToolHandlerFor[WithdrawInput, WithdrawOutput] {
 			return nil, out, fmt.Errorf("send failed: %v", err)
 		}
 		out = WithdrawOutput{
-			TxHash:      txHash,
-			Chain:       string(w.Chain),
-			From:        w.Address,
-			To:          in.To,
-			Amount:      chains.FormatAmount(base, c.Decimals()),
-			AmountBase:  base,
-			ExplorerURL: c.ExplorerTxURL(txHash),
+			TxHash:       txHash,
+			Chain:        string(w.Chain),
+			Blockchain:   c.Info().Blockchain,
+			Network:      c.Info().Network,
+			Currency:     c.Info().Currency,
+			CurrencyName: c.Info().CurrencyName,
+			From:         w.Address,
+			To:           in.To,
+			Amount:       chains.FormatAmount(base, c.Decimals()),
+			AmountBase:   base,
+			ExplorerURL:  c.ExplorerTxURL(txHash),
 		}
 		return nil, out, nil
 	}

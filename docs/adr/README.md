@@ -17,3 +17,4 @@ the index.
 | [0004](0004-minimal-dependencies.md) | Minimal dependency policy: three direct deps, audited primitives, hand-rolled encodings | accepted |
 | [0005](0005-single-key-wallets.md) | Wallet model: one random key per wallet, no HD derivation in v1 | accepted |
 | [0006](0006-public-apis-no-nodes.md) | Chain data over public HTTPS APIs, no local nodes | accepted |
+| [0007](0007-mcp-chain-metadata.md) | MCP outputs state blockchain, network, and cryptocurrency explicitly | accepted |

@@ -23,6 +23,7 @@ type fakeChain struct {
 	id          chains.ID
 	name        string
 	decimals    int
+	info        chains.ChainInfo // optional; Info() derives a default when zero
 	balanceBase string
 	balanceErr  error
 	txs         []chains.Tx
@@ -39,6 +40,15 @@ type fakeChain struct {
 func (f *fakeChain) ID() chains.ID       { return f.id }
 func (f *fakeChain) DisplayName() string { return f.name }
 func (f *fakeChain) Decimals() int       { return f.decimals }
+
+// Info returns the fake's metadata (ADR 0007). When f.info is unset, a
+// default is derived from the fake's id/name so existing tests keep working.
+func (f *fakeChain) Info() chains.ChainInfo {
+	if f.info != (chains.ChainInfo{}) {
+		return f.info
+	}
+	return chains.ChainInfo{Blockchain: "Fake", Network: f.name, Currency: "FAKE", CurrencyName: "Fake coin"}
+}
 
 func (f *fakeChain) NewWallet(label string) (*chains.Wallet, error) {
 	if f.newErr != nil {
@@ -456,5 +466,50 @@ func TestWithdraw(t *testing.T) {
 	btc.sendErr = fmt.Errorf("broadcast failed")
 	if _, _, err := wd(ctx, nil, WithdrawInput{WalletID: wid, To: "good-b", Amount: "0.001"}); err == nil {
 		t.Error("send failure: want error, got nil")
+	}
+}
+
+// TestChainMetadata verifies ADR 0007: wallet-bearing outputs carry
+// blockchain, network, and cryptocurrency explicitly, and deposit
+// instructions name them.
+func TestChainMetadata(t *testing.T) {
+	info := chains.ChainInfo{
+		Blockchain:   "Zcash",
+		Network:      "testnet",
+		Currency:     "TAZ",
+		CurrencyName: "Testnet Zcash",
+	}
+	fake := &fakeChain{id: "zec-testnet", name: "Zcash testnet", decimals: 8, info: info}
+	d := newTestDeps(t, map[chains.ID]*fakeChain{"zec-testnet": fake})
+	ctx := context.Background()
+
+	_, cout, err := CreateWallet(d)(ctx, nil, CreateWalletInput{Chain: "zec-testnet"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	w := cout.Wallet
+	if w.Blockchain != "Zcash" || w.Network != "testnet" || w.Currency != "TAZ" || w.CurrencyName != "Testnet Zcash" {
+		t.Errorf("create_wallet metadata = %+v, want %+v", w, info)
+	}
+
+	_, dout, err := Deposit(d)(ctx, nil, DepositInput{WalletID: w.ID})
+	if err != nil {
+		t.Fatalf("deposit: %v", err)
+	}
+	if dout.Blockchain != "Zcash" || dout.Currency != "TAZ" {
+		t.Errorf("deposit metadata = %+v", dout)
+	}
+	for _, want := range []string{"Testnet Zcash", "TAZ", "Zcash", "testnet"} {
+		if !strings.Contains(dout.Instructions, want) {
+			t.Errorf("instructions %q missing %q", dout.Instructions, want)
+		}
+	}
+
+	_, lout, err := ListWallets(d)(ctx, nil, ListWalletsInput{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(lout.Wallets) != 1 || lout.Wallets[0].Currency != "TAZ" || lout.Wallets[0].Blockchain != "Zcash" {
+		t.Errorf("list_wallets metadata = %+v", lout.Wallets)
 	}
 }

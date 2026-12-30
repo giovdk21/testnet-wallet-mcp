@@ -88,6 +88,15 @@ func (c *chain) DisplayName() string {
 	return "Solana Testnet"
 }
 
+// Info returns the static chain metadata (ADR 0007), reflecting the
+// configured cluster (devnet selectable via the RPC URL).
+func (c *chain) Info() chains.ChainInfo {
+	if c.devnet {
+		return chains.ChainInfo{Blockchain: "Solana", Network: "devnet", Currency: "SOL", CurrencyName: "Devnet SOL"}
+	}
+	return chains.ChainInfo{Blockchain: "Solana", Network: "testnet", Currency: "SOL", CurrencyName: "Testnet SOL"}
+}
+
 // Decimals returns the number of decimal places of SOL (9).
 func (c *chain) Decimals() int { return decimals }
 

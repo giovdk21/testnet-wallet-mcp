@@ -90,6 +90,18 @@ func (c *chain) ID() chains.ID { return c.id }
 // DisplayName is the human-readable network name.
 func (c *chain) DisplayName() string { return c.displayName }
 
+// Info returns the static chain metadata (ADR 0007).
+func (c *chain) Info() chains.ChainInfo {
+	switch c.network {
+	case Testnet3:
+		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "testnet3", Currency: "TBTC", CurrencyName: "Testnet Bitcoin"}
+	case Testnet4:
+		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "testnet4", Currency: "TBTC", CurrencyName: "Testnet Bitcoin"}
+	default:
+		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "unknown", Currency: "TBTC", CurrencyName: "Bitcoin"}
+	}
+}
+
 // Decimals is 8: the display unit is BTC, the base unit is the satoshi.
 func (c *chain) Decimals() int { return 8 }
 

@@ -57,28 +57,45 @@ func NewServer(d *Deps) *gomcp.Server {
 func registerTools(s *gomcp.Server, d *Deps) {
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "list_wallets",
-		Description: "List the wallets in the local testnet wallet store, optionally filtered by chain and including on-chain balances. Private keys are never returned.",
+		Description: "List the wallets in the local testnet wallet store, optionally filtered by chain and including on-chain balances. Each wallet states its blockchain, network, and cryptocurrency explicitly (ADR 0007). Private keys are never returned.",
 	}, ListWallets(d))
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "create_wallet",
-		Description: "Create a new testnet wallet on the given chain (tbtc, tbtc4, eth-hoodi, sol-testnet): generates a fresh random private key, derives the address, and stores the wallet in the local store. The private key is never returned.",
+		Description: "Create a new testnet wallet on the given chain. Supported chains (chain ID = blockchain network (cryptocurrency)): " + chainListDescription(d) + ". Generates a fresh random private key, derives the address, and stores the wallet in the local store. The private key is never returned.",
 	}, CreateWallet(d))
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "get_balance",
-		Description: "Get the confirmed on-chain balance of a wallet, in display units and base units (sat/wei/lamport).",
+		Description: "Get the confirmed on-chain balance of a wallet, in display units and base units of the wallet's cryptocurrency (stated in the output).",
 	}, GetBalance(d))
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "list_transactions",
-		Description: "List recent transactions involving a wallet, newest first, with amounts and fees in display units and base units.",
+		Description: "List recent transactions involving a wallet, newest first, with amounts and fees in the wallet's cryptocurrency (display units and base units).",
 	}, ListTransactions(d))
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "deposit",
-		Description: "Get the deposit address, payment URI, and one-line funding instructions for a wallet.",
+		Description: "Get the deposit address, payment URI, and funding instructions for a wallet. The output and instructions state the blockchain, network, and cryptocurrency to send (ADR 0007).",
 	}, Deposit(d))
 	gomcp.AddTool(s, &gomcp.Tool{
 		Name:        "withdraw",
-		Description: "Send testnet funds from a wallet to another address on the same chain. The amount is in display units (e.g. \"0.005\"). Builds, signs locally, and broadcasts the transaction, then returns its hash and explorer URL. TESTNET ONLY — testnet coins have no monetary value.",
+		Description: "Send testnet funds from a wallet to another address on the same blockchain. The amount is in display units of the wallet's cryptocurrency (e.g. \"0.005\"), stated in the output. Builds, signs locally, and broadcasts the transaction, then returns its hash and explorer URL. TESTNET ONLY — testnet coins have no monetary value.",
 	}, Withdraw(d))
+}
+
+// chainListDescription builds the "chain ID = blockchain network
+// (cryptocurrency)" list for the create_wallet tool description from the
+// registered chains' metadata (ADR 0007), so it stays in sync as chains
+// are added. Falls back to a static list when the registry is empty
+// (unit tests inject fake chains via Deps.ChainGetter).
+func chainListDescription(d *Deps) string {
+	var parts []string
+	for _, c := range chains.All(d.Config) {
+		info := c.Info()
+		parts = append(parts, fmt.Sprintf("%s = %s %s (%s)", c.ID(), info.Blockchain, info.Network, info.Currency))
+	}
+	if len(parts) == 0 {
+		return "tbtc = Bitcoin testnet3 (TBTC); tbtc4 = Bitcoin testnet4 (TBTC); eth-hoodi = Ethereum Hoodi (ETH); sol-testnet = Solana testnet (SOL)"
+	}
+	return strings.Join(parts, "; ")
 }
 
 // unknownChainErr builds the short human-readable tool error for an
@@ -93,31 +110,38 @@ func unknownChainErr(id chains.ID) error {
 
 // walletInfo builds the public view of a wallet shared by list_wallets and
 // create_wallet. It deliberately has no field for the private key: key
-// material never crosses the MCP boundary (ADR 0003).
+// material never crosses the MCP boundary (ADR 0003). Blockchain, network,
+// and cryptocurrency metadata is included per ADR 0007.
 func walletInfo(c chains.Chain, w *chains.Wallet) WalletInfo {
+	meta := c.Info()
 	return WalletInfo{
-		ID:        w.ID,
-		Chain:     string(w.Chain),
-		ChainName: c.DisplayName(),
-		Label:     w.Label,
-		Address:   w.Address,
+		ID:           w.ID,
+		Chain:        string(w.Chain),
+		ChainName:    c.DisplayName(),
+		Blockchain:   meta.Blockchain,
+		Network:      meta.Network,
+		Currency:     meta.Currency,
+		CurrencyName: meta.CurrencyName,
+		Label:        w.Label,
+		Address:      w.Address,
 	}
 }
 
 // depositDetails returns the payment URI and one-line funding instructions
-// for a chain (docs/design.md: bitcoin:<addr> for tbtc/tbtc4,
-// ethereum:<addr> for eth-hoodi, plain <addr> for sol-testnet).
-func depositDetails(id chains.ID, address string) (uri, instructions string) {
-	switch id {
-	case chains.IDTBTC:
-		return "bitcoin:" + address, "Send testnet BTC (testnet3) to this address from a faucet or another testnet wallet."
-	case chains.IDTBTC4:
-		return "bitcoin:" + address, "Send testnet4 BTC (BIP-94) to this address from a faucet or another testnet4 wallet."
+// for a chain. The instructions name the blockchain, network, and
+// cryptocurrency explicitly (ADR 0007); the URI scheme is per chain family
+// (docs/design.md: bitcoin:<addr> for tbtc/tbtc4, ethereum:<addr> for
+// eth-hoodi, plain <addr> for sol-testnet).
+func depositDetails(c chains.Chain, address string) (uri, instructions string) {
+	info := c.Info()
+	instructions = fmt.Sprintf("Send %s (%s) on %s %s to this address from a faucet or another %s wallet.",
+		info.CurrencyName, info.Currency, info.Blockchain, info.Network, info.Network)
+	switch c.ID() {
+	case chains.IDTBTC, chains.IDTBTC4:
+		return "bitcoin:" + address, instructions
 	case chains.IDETH:
-		return "ethereum:" + address, "Send Hoodi testnet ETH to this address from a faucet or another Hoodi testnet wallet."
-	case chains.IDSOL:
-		return address, "Send testnet SOL to this address from a faucet or another testnet wallet."
+		return "ethereum:" + address, instructions
 	default:
-		return address, "Send testnet funds to this address from a faucet or another testnet wallet."
+		return address, instructions
 	}
 }

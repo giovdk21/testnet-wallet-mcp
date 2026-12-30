@@ -79,6 +79,11 @@ func (c *chain) ID() chains.ID { return chains.IDETH }
 // DisplayName is the human-readable network name.
 func (c *chain) DisplayName() string { return "Ethereum Hoodi" }
 
+// Info returns the static chain metadata (ADR 0007).
+func (c *chain) Info() chains.ChainInfo {
+	return chains.ChainInfo{Blockchain: "Ethereum", Network: "Hoodi", Currency: "ETH", CurrencyName: "Testnet ETH"}
+}
+
 // Decimals is 18: the display unit is ETH, the base unit is wei.
 func (c *chain) Decimals() int { return 18 }
 

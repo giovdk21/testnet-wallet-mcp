@@ -58,12 +58,25 @@ type Tx struct {
 	Status        string    `json:"status,omitempty"` // e.g. "confirmed", "finalized", "pending", "failed"
 }
 
+// ChainInfo is the static per-chain metadata every wallet-bearing tool
+// output carries (ADR 0007): unambiguous blockchain, network, and
+// cryptocurrency identification for users and agent clients.
+type ChainInfo struct {
+	Blockchain   string // e.g. "Bitcoin", "Ethereum", "Solana", "Zcash"
+	Network      string // e.g. "testnet3", "testnet4", "Hoodi", "Sepolia", "signet"
+	Currency     string // ticker, e.g. "TBTC", "ETH", "SOL", "TAZ"
+	CurrencyName string // e.g. "Testnet Bitcoin", "Hoodi testnet ETH"
+}
+
 // Chain is the contract every chain package implements. All amounts cross
 // this interface in base units as decimal strings; the MCP layer converts
 // to/from display units with ParseAmount/FormatAmount.
 type Chain interface {
 	// ID returns the chain identifier (e.g. IDTBTC).
 	ID() ID
+	// Info returns the static chain metadata carried by tool outputs
+	// (ADR 0007). Every chain package defines its own values.
+	Info() ChainInfo
 	// DisplayName is the human-readable network name.
 	DisplayName() string
 	// Decimals is the number of decimal places of the display unit
