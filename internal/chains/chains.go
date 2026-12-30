@@ -21,12 +21,13 @@ const (
 	IDTBTC4 ID = "tbtc4"       // Bitcoin testnet4 (BIP-94)
 	IDETH   ID = "eth-hoodi"   // Ethereum Hoodi, chain ID 560048
 	IDSOL   ID = "sol-testnet" // Solana testnet (devnet selectable via config)
+	IDZEC   ID = "zec-testnet" // Zcash testnet, transparent-only (ADR 0008)
 )
 
 // Valid reports whether id is one of the known chain IDs.
 func (id ID) Valid() bool {
 	switch id {
-	case IDTBTC, IDTBTC4, IDETH, IDSOL:
+	case IDTBTC, IDTBTC4, IDETH, IDSOL, IDZEC:
 		return true
 	}
 	return false

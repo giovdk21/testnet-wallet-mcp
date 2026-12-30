@@ -14,6 +14,7 @@ type Config struct {
 	ETHRPCURL      string // Ethereum Hoodi JSON-RPC endpoint
 	ETHExplorerAPI string // Ethereum Hoodi explorer API base (Blockscout v2)
 	SOLRPCURL      string // Solana cluster JSON-RPC endpoint
+	ZECAPIURL      string // Zcash testnet explorer API base (ADR 0008)
 }
 
 // Factory builds a Chain from endpoint configuration.
