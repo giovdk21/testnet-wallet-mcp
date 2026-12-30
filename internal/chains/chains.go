@@ -54,7 +54,7 @@ type Tx struct {
 	FeeBase       string    `json:"fee_base"`
 	Time          time.Time `json:"time"`
 	Incoming      bool      `json:"incoming"`
-	Confirmations int64     `json:"confirmations"` // 0 when unknown (e.g. Solana)
+	Confirmations int64     `json:"confirmations"`    // 0 when unknown (e.g. Solana)
 	Status        string    `json:"status,omitempty"` // e.g. "confirmed", "finalized", "pending", "failed"
 }
 

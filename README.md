@@ -116,10 +116,16 @@ The structure mirrors [git-broker-mcp](https://github.com/giovdk21/git-broker-mc
 
 ## Status
 
-Foundation phase. Wallet creation and deposit addresses are the first
-milestone (the owner will send testnet coins to generated addresses next);
-`withdraw` is implemented against published test vectors but not yet
-exercised with real testnet funds.
+Foundation complete and verified: `go build ./...`, `go vet ./...`,
+`go test ./...` (plus `-race`) and the dep-age-gate all pass; every
+hand-rolled encoding/signing path is pinned by published test vectors
+(BIP-173/350, BIP-143, EIP-55, EIP-155, RFC 8032, Solana docs), and an
+end-to-end stdio session (initialize → create_wallet on all four chains →
+list_wallets → deposit → error cases) has been exercised against the built
+binary. Wallet creation, addresses, and deposits are ready for real testnet
+funds. `withdraw` builds and signs correctly against test vectors but has
+not yet broadcast a real testnet transaction — expect to shake out
+network-level issues (fees, UTXO selection, RPC quirks) on first live use.
 
 ## License
 
