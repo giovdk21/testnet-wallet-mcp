@@ -25,12 +25,14 @@ const (
 	IDETHSEP    ID = "eth-sepolia"  // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
 	IDBASESEP   ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
 	IDBTCSIGNET ID = "btc-signet"   // Bitcoin signet (ADR 0010)
+	IDLTC       ID = "ltc-testnet"  // Litecoin testnet (ADR 0011)
+	IDDOGE      ID = "doge-testnet" // Dogecoin testnet (ADR 0012)
 )
 
 // Valid reports whether id is one of the known chain IDs.
 func (id ID) Valid() bool {
 	switch id {
-	case IDTBTC, IDTBTC4, IDETH, IDSOL, IDZEC, IDETHSEP, IDBASESEP, IDBTCSIGNET:
+	case IDTBTC, IDTBTC4, IDETH, IDSOL, IDZEC, IDETHSEP, IDBASESEP, IDBTCSIGNET, IDLTC, IDDOGE:
 		return true
 	}
 	return false

@@ -19,6 +19,8 @@ type Config struct {
 	ETHSepoliaHistoryAPI   string // Ethereum Sepolia history API base (ADR 0009)
 	BaseSepoliaRPCURL      string // Base Sepolia JSON-RPC endpoint (ADR 0009)
 	BaseSepoliaExplorerAPI string // Base Sepolia explorer API base (ADR 0009)
+	LTCAPIURL              string // Litecoin testnet API base (ADR 0011)
+	DOGEAPIURL             string // Dogecoin testnet API base (ADR 0012)
 }
 
 // Factory builds a Chain from endpoint configuration.
