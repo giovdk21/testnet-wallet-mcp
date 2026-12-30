@@ -1,0 +1,126 @@
+# testnet-wallet-mcp
+
+A local [MCP](https://modelcontextprotocol.io) server that gives an AI agent a
+simple crypto wallet — **exclusively for testnet blockchains**. The agent can
+create wallets, see addresses and balances, list transactions, get deposit
+addresses, and withdraw (build, sign locally, and broadcast a transfer).
+
+> **TESTNET ONLY — read before use.**
+> - Supported networks are test networks only (see the table below); there is
+>   no mainnet code path (ADR 0002). Testnet coins have no monetary value.
+> - Private keys are stored **in plaintext** in `wallets.json` (mode `0600`)
+>   in the data directory (default `~/.testnet-wallet-mcp/`). There is **no
+>   MFA, no passphrase, no spending confirmation** (ADR 0003) — the MCP client
+>   is trusted software running as you.
+> - Threat model: this protects against accidental commits and casual file
+>   reads. It does **not** protect against malware on this machine or a
+>   compromised MCP client. Do not reuse these keys anywhere else.
+
+## Supported chains
+
+| Chain ID      | Network                            | Address format       | Decimals |
+|---------------|------------------------------------|----------------------|----------|
+| `tbtc`        | Bitcoin testnet3                   | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
+| `tbtc4`       | Bitcoin testnet4 (BIP-94)          | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
+| `eth-hoodi`   | Ethereum Hoodi (chain ID 560048)   | EIP-55 hex `0x…`     | 18 (wei) |
+| `sol-testnet` | Solana testnet (devnet selectable) | base58               | 9 (lamport) |
+
+Chain data comes from public HTTPS APIs (mempool.space, public Ethereum RPC +
+Blockscout, Solana RPC) — no local nodes required (ADR 0006). All endpoints
+are configurable; see `docs/design.md`.
+
+Note: Solana *testnet* is periodically reset by the Solana Foundation (it is a
+validator stress-test network) — keys stay valid but balances/history reset.
+Use `--sol-rpc-url https://api.devnet.solana.com` for the stable devnet
+sandbox.
+
+## Tools
+
+| Tool | Purpose |
+|---|---|
+| `list_wallets` | List wallets and their addresses (optionally with balances) |
+| `create_wallet` | Create a new wallet for a given chain |
+| `get_balance` | Balance of one wallet, display + base units |
+| `list_transactions` | Transaction history for a wallet |
+| `deposit` | Deposit address + payment URI + instructions for a wallet |
+| `withdraw` | Send an amount to an address (signed locally, then broadcast) |
+
+Amounts cross the tool boundary in display units (e.g. `"0.005"` BTC);
+internally everything is integer base units (ADR 0004 / `docs/design.md`).
+
+## Requirements
+
+- [Go](https://go.dev/dl/) **1.27+** (matches CI).
+
+## Build and test
+
+```sh
+go mod tidy                      # first time only: generates go.sum
+go build ./cmd/testnet-wallet-mcp
+go test ./...                    # fully offline; no test hits a real network
+go run ./cmd/dep-age-gate        # supply-chain gate: deps must be >= 14 days old
+```
+
+## Usage
+
+The server speaks MCP over **stdio**. Example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "testnet-wallet": {
+      "command": "/absolute/path/to/testnet-wallet-mcp",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+`serve` flags (env fallbacks):
+
+| Flag | Env | Default |
+|---|---|---|
+| `--data-dir` | `TESTNET_WALLET_DATA_DIR` | `~/.testnet-wallet-mcp` |
+| `--mempool-url` | `MEMPOOL_URL` | `https://mempool.space` |
+| `--eth-rpc-url` | `ETH_RPC_URL` | `https://ethereum-hoodi-rpc.publicnode.com` |
+| `--eth-explorer-api` | `ETH_EXPLORER_API` | `https://eth-hoodi.blockscout.com/api/v2` |
+| `--sol-rpc-url` | `SOL_RPC_URL` | `https://api.testnet.solana.com` |
+
+Wallet creation and address derivation are fully offline; balance, history,
+and withdraw need internet access. Signing always happens locally — only
+signed raw transactions leave the machine.
+
+## Project conventions
+
+The structure mirrors [git-broker-mcp](https://github.com/giovdk21/git-broker-mcp):
+
+- `.agents/skills/adr` — ADR conventions and template; ADRs live in
+  `docs/adr/` (index: `docs/adr/README.md`). Load the `adr` skill before
+  writing one.
+- `.agents/skills/release` — release pipeline (GoReleaser, tag, curated
+  notes). Load the `release` skill before tagging.
+- `cmd/dep-age-gate` — CI supply-chain gate: any Go module dependency
+  released less than 14 days ago fails the build, unless a time-boxed
+  exception is recorded in `dep-age-gate.allow`.
+- `.github/workflows/` — CI (gofmt, vet, tests, race detector, dep-age-gate,
+  build) and GoReleaser release on `v*` tags; action SHAs pinned, kept fresh
+  by dependabot.
+
+## Docs
+
+- [`docs/design.md`](docs/design.md) — architecture, package contracts, tool
+  schemas, configuration.
+- [`docs/adr/`](docs/adr/README.md) — architecture decisions: language (Go),
+  testnet-only enforcement, key storage/threat model, minimal dependencies,
+  wallet model, public-API data plane.
+
+## Status
+
+Foundation phase. Wallet creation and deposit addresses are the first
+milestone (the owner will send testnet coins to generated addresses next);
+`withdraw` is implemented against published test vectors but not yet
+exercised with real testnet funds.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

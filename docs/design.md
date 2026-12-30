@@ -1,0 +1,205 @@
+# Design — testnet-wallet-mcp
+
+Architecture and the package-level contracts every implementation task works
+against. Decisions are recorded in [docs/adr/](adr/README.md); this document
+is the *what*, the ADRs are the *why*.
+
+## Scope
+
+A local MCP server (stdio transport) exposing a simple testnet-only crypto
+wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
+
+| Chain ID      | Network                | Key curve  | Address format        | Decimals | Data plane (ADR 0006) |
+|---------------|------------------------|------------|-----------------------|----------|----------------------|
+| `tbtc`        | Bitcoin testnet3       | secp256k1  | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet/api` |
+| `tbtc4`       | Bitcoin testnet4 (BIP-94) | secp256k1 | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet4/api` |
+| `eth-hoodi`   | Ethereum Hoodi (chain ID 560048) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
+| `sol-testnet` | Solana testnet (devnet selectable) | ed25519 | base58 pubkey | 9 (lamport) | Solana JSON-RPC |
+
+Wallet model (ADR 0005): one random 32-byte private key per wallet, one
+address per wallet. Key storage (ADR 0003): plaintext `wallets.json` in a
+`0700` data dir, file mode `0600`, default `~/.testnet-wallet-mcp/`.
+Dependencies (ADR 0004): go-sdk, decred secp256k1, x/crypto — nothing else
+outside the stdlib.
+
+## Package layout
+
+```
+cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), --version, help
+cmd/dep-age-gate/                  supply-chain gate (copied from git-broker-mcp)
+internal/chains/                   Chain interface, registry, Wallet/Tx types, amount math
+internal/chains/bitcoin/           testnet3 + testnet4 (one implementation, network parameter)
+internal/chains/ethereum/          Hoodi
+internal/chains/solana/            testnet (devnet via config)
+internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
+internal/rpc/                      minimal JSON-RPC 2.0 + GET-JSON HTTPS helpers (stdlib only)
+internal/wallet/                   store: load/save wallets.json, CRUD, atomic writes
+internal/mcp/                      MCP server construction + tool handlers
+```
+
+Dependency direction: `cmd` → `internal/mcp` → `internal/wallet` +
+`internal/chains` (+ chain packages registered via `init`) → `internal/rpc`,
+`internal/encoding`. Chain packages import `internal/chains` and register
+themselves; `internal/chains` never imports chain packages.
+
+## Core contract — `internal/chains`
+
+```go
+package chains
+
+type ID string
+
+const (
+    IDTBTC  ID = "tbtc"        // Bitcoin testnet3
+    IDTBTC4 ID = "tbtc4"       // Bitcoin testnet4 (BIP-94)
+    IDETH   ID = "eth-hoodi"   // Ethereum Hoodi, chain ID 560048
+    IDSOL   ID = "sol-testnet" // Solana testnet
+)
+
+// Wallet is one stored wallet: a single random private key + its address.
+// PrivateKeyHex is the raw 32-byte key, hex-encoded (ADR 0005).
+type Wallet struct {
+    ID           string    `json:"id"`             // "<chain>-<n>", assigned by the store
+    Chain        ID        `json:"chain"`
+    Label        string    `json:"label,omitempty"`
+    Address      string    `json:"address"`
+    PrivateKeyHex string   `json:"private_key_hex"`
+    CreatedAt    time.Time `json:"created_at"`
+}
+
+// Tx is one transaction involving a wallet address. Amounts are decimal
+// strings in BASE units (sat / wei / lamport) to avoid float precision loss.
+type Tx struct {
+    Hash          string    `json:"hash"`
+    From          string    `json:"from"`
+    To            string    `json:"to"`
+    AmountBase    string    `json:"amount_base"`
+    FeeBase       string    `json:"fee_base"`
+    Time          time.Time `json:"time"`
+    Incoming      bool      `json:"incoming"`
+    Confirmations int64     `json:"confirmations"`
+}
+
+// Chain is the contract every chain package implements.
+type Chain interface {
+    ID() ID
+    DisplayName() string
+    // Decimals is the number of decimal places of the display unit
+    // (8 for BTC, 18 for ETH, 9 for SOL).
+    Decimals() int
+    // NewWallet generates a fresh random private key and derives the address.
+    // The store assigns Wallet.ID afterwards; chain packages leave it empty.
+    NewWallet(label string) (*Wallet, error)
+    // ValidateAddress returns an error if address is not valid for this network.
+    ValidateAddress(address string) error
+    // Balance returns the confirmed balance in base units, decimal string.
+    Balance(ctx context.Context, address string) (string, error)
+    // ListTransactions returns recent txs involving address, newest first.
+    ListTransactions(ctx context.Context, address string, limit int) ([]Tx, error)
+    // Send builds, signs (locally) and broadcasts a transfer of amountBase
+    // (base units, decimal string) from w to address `to`; returns the tx hash.
+    Send(ctx context.Context, w *Wallet, to string, amountBase string) (string, error)
+    // ExplorerTxURL returns the human-facing explorer URL for a tx hash.
+    ExplorerTxURL(txHash string) string
+}
+
+// Register adds a chain to the default registry (called from chain package init()).
+func Register(c Chain)
+// Get returns a registered chain by ID.
+func Get(id ID) (Chain, error)
+// All returns all registered chains, sorted by ID.
+func All() []Chain
+
+// Amount helpers (decimal strings, big.Int based — never floats):
+// ParseAmount converts a display-unit decimal string ("0.001") to base units.
+func ParseAmount(display string, decimals int) (base string, err error)
+// FormatAmount converts base units to a display-unit decimal string.
+func FormatAmount(base string, decimals int) string
+```
+
+## MCP tools — `internal/mcp`
+
+Server name `testnet-wallet-mcp`, stdio transport (go-sdk). Six tools:
+
+| Tool | Input | Output (summary) |
+|---|---|---|
+| `list_wallets` | `{chain?: string, include_balance?: bool}` | wallets with id/chain/label/address (+balance when asked) |
+| `create_wallet` | `{chain: enum[tbtc,tbtc4,eth-hoodi,sol-testnet], label?: string}` | the new wallet incl. address |
+| `get_balance` | `{wallet_id: string}` | balance in display + base units |
+| `list_transactions` | `{wallet_id: string, limit?: int (default 10, max 50)}` | txs newest first, amounts in display + base units |
+| `deposit` | `{wallet_id: string}` | deposit address, payment URI, per-chain instructions |
+| `withdraw` | `{wallet_id: string, to: string, amount: string (display units)}` | tx hash + explorer URL after broadcast |
+
+Rules for tool handlers:
+
+- Amounts cross the MCP boundary in **display units** (decimal strings, e.g.
+  `"0.005"`); handlers convert with `chains.ParseAmount`/`FormatAmount`.
+- `withdraw` validates `to` with `Chain.ValidateAddress` before building.
+- Errors are returned as MCP tool errors with a short human-readable message;
+  never include private key material in any output or error.
+- `deposit` returns: address, a payment URI (`bitcoin:<addr>`,
+  `ethereum:<addr>`, `<addr>` for solana) and a one-line instruction string.
+
+## Store — `internal/wallet`
+
+```go
+type Store struct { /* mu sync.Mutex; path string; wallets []*chains.Wallet */ }
+func Open(path string) (*Store, error)      // creates dir 0700 + file 0600 if missing
+func (s *Store) Add(w *chains.Wallet) error  // assigns ID "<chain>-<n>", atomic save (tmp+rename)
+func (s *Store) List(chain chains.ID) []*chains.Wallet
+ func (s *Store) Get(id string) (*chains.Wallet, error)
+```
+
+File format: `{"version": 1, "wallets": [...]}`. Writes are atomic
+(write tmp in same dir, rename). The store never logs key material.
+
+## HTTP helpers — `internal/rpc`
+
+```go
+package rpc
+
+type Client struct{ /* baseURL, *http.Client */ }
+func New(baseURL string) *Client
+// Call performs a JSON-RPC 2.0 call; result is decoded into out.
+func (c *Client) Call(ctx context.Context, method string, params any, out any) error
+// RPCError is a JSON-RPC error object.
+type RPCError struct{ Code int; Message string }
+// GetJSON performs an HTTPS GET and decodes the JSON body into out.
+func GetJSON(ctx context.Context, url string, out any) error
+// PostJSON performs an HTTPS POST with a JSON body and decodes the response.
+func PostJSON(ctx context.Context, url string, body any, out any) error
+```
+
+Timeouts: 30s per call. Chain packages build their endpoint URLs from
+configurable base URLs (flags/env, see ADR 0006).
+
+## Configuration
+
+Flags on `serve` (env fallbacks in parentheses):
+
+- `--data-dir` (`TESTNET_WALLET_DATA_DIR`, default `~/.testnet-wallet-mcp`)
+- `--mempool-url` (`MEMPOOL_URL`, default `https://mempool.space`) — testnet3
+  uses `<base>/testnet/api`, testnet4 `<base>/testnet4/api`
+- `--eth-rpc-url` (`ETH_RPC_URL`, default `https://ethereum-hoodi-rpc.publicnode.com`)
+- `--eth-explorer-api` (`ETH_EXPLORER_API`, default `https://eth-hoodi.blockscout.com/api/v2`)
+- `--sol-rpc-url` (`SOL_RPC_URL`, default `https://api.testnet.solana.com`;
+  use `https://api.devnet.solana.com` for devnet)
+
+## Testing strategy
+
+- Every hand-rolled encoding/serialization function has unit tests against
+  **published test vectors** (BIP-173, BIP-350, BIP-143, EIP-55, EIP-155,
+  EIP-1559, RFC 8032, Solana documentation examples).
+- Chain packages: key→address derivation tested against known vectors;
+  API clients tested against `httptest` servers (fully offline, like the
+  reference project's CI strategy).
+- `go test ./...` must pass offline; no test hits a real network.
+- CI (copied from the reference): gofmt check, `go vet`, `go test`, race
+  detector on ubuntu, dep-age-gate, build.
+
+## Implementation order
+
+1. `internal/encoding` (no deps) — foundation for all chains.
+2. Chain packages (depend on encoding + rpc + chains contract).
+3. `internal/wallet` + `internal/mcp` + `cmd/testnet-wallet-mcp` (depend on
+   the chains contract only, so they can be written in parallel with 1–2).

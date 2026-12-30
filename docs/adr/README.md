@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+ADRs for testnet-wallet-mcp are managed via the `adr` skill:
+[`.agents/skills/adr/SKILL.md`](../../.agents/skills/adr/SKILL.md) — read it
+before creating, amending, or superseding any ADR. It carries the conventions
+(numbering, status values, immutability, self-containedness) and the template
+(`references/template.md` within the skill directory). This file holds only
+the index.
+
+## Index
+
+| Number | Title | Status |
+|---|---|---|
+| [0001](0001-language-go.md) | Implementation language: Go | accepted |
+| [0002](0002-testnet-only-scope.md) | Testnet-only scope, enforced at the endpoint and chain-ID level | accepted |
+| [0003](0003-key-storage-no-mfa.md) | Plaintext local key storage, no MFA, trusted-machine threat model | accepted |
+| [0004](0004-minimal-dependencies.md) | Minimal dependency policy: three direct deps, audited primitives, hand-rolled encodings | accepted |
+| [0005](0005-single-key-wallets.md) | Wallet model: one random key per wallet, no HD derivation in v1 | accepted |
+| [0006](0006-public-apis-no-nodes.md) | Chain data over public HTTPS APIs, no local nodes | accepted |

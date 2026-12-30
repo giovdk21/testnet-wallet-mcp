@@ -1,0 +1,88 @@
+// Package chains defines the per-network contract every chain module
+// implements, the wallet and transaction types shared across the server,
+// the chain registry, and display<->base unit amount conversion.
+//
+// Chain packages (internal/chains/bitcoin, .../ethereum, .../solana) import
+// this package and register themselves via Register in init(); this package
+// never imports chain packages (no import cycle).
+package chains
+
+import (
+	"context"
+	"time"
+)
+
+// ID identifies a supported network. The registry is hard-coded and
+// testnet-only (ADR 0002).
+type ID string
+
+const (
+	IDTBTC  ID = "tbtc"        // Bitcoin testnet3
+	IDTBTC4 ID = "tbtc4"       // Bitcoin testnet4 (BIP-94)
+	IDETH   ID = "eth-hoodi"   // Ethereum Hoodi, chain ID 560048
+	IDSOL   ID = "sol-testnet" // Solana testnet (devnet selectable via config)
+)
+
+// Valid reports whether id is one of the known chain IDs.
+func (id ID) Valid() bool {
+	switch id {
+	case IDTBTC, IDTBTC4, IDETH, IDSOL:
+		return true
+	}
+	return false
+}
+
+// Wallet is one stored wallet: a single random 32-byte private key and the
+// address derived from it (ADR 0005). PrivateKeyHex is the raw key,
+// hex-encoded; it must never appear in tool output, logs, or errors (ADR 0003).
+type Wallet struct {
+	ID            string    `json:"id"` // "<chain>-<n>", assigned by the store
+	Chain         ID        `json:"chain"`
+	Label         string    `json:"label,omitempty"`
+	Address       string    `json:"address"`
+	PrivateKeyHex string    `json:"private_key_hex"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+// Tx is one transaction involving a wallet address. Amounts are decimal
+// strings in BASE units (sat / wei / lamport) — never floats.
+type Tx struct {
+	Hash          string    `json:"hash"`
+	From          string    `json:"from"`
+	To            string    `json:"to"`
+	AmountBase    string    `json:"amount_base"`
+	FeeBase       string    `json:"fee_base"`
+	Time          time.Time `json:"time"`
+	Incoming      bool      `json:"incoming"`
+	Confirmations int64     `json:"confirmations"`
+}
+
+// Chain is the contract every chain package implements. All amounts cross
+// this interface in base units as decimal strings; the MCP layer converts
+// to/from display units with ParseAmount/FormatAmount.
+type Chain interface {
+	// ID returns the chain identifier (e.g. IDTBTC).
+	ID() ID
+	// DisplayName is the human-readable network name.
+	DisplayName() string
+	// Decimals is the number of decimal places of the display unit
+	// (8 for BTC, 18 for ETH, 9 for SOL).
+	Decimals() int
+	// NewWallet generates a fresh random private key and derives the
+	// address. Wallet.ID is left empty; the store assigns it.
+	NewWallet(label string) (*Wallet, error)
+	// ValidateAddress returns an error if address is not valid for this
+	// network.
+	ValidateAddress(address string) error
+	// Balance returns the confirmed balance in base units, decimal string.
+	Balance(ctx context.Context, address string) (string, error)
+	// ListTransactions returns recent transactions involving address,
+	// newest first, capped at limit entries.
+	ListTransactions(ctx context.Context, address string, limit int) ([]Tx, error)
+	// Send builds, signs locally, and broadcasts a transfer of amountBase
+	// (base units, decimal string) from w to address `to`; it returns the
+	// broadcast transaction hash.
+	Send(ctx context.Context, w *Wallet, to string, amountBase string) (string, error)
+	// ExplorerTxURL returns the human-facing explorer URL for a tx hash.
+	ExplorerTxURL(txHash string) string
+}
