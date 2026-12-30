@@ -22,6 +22,7 @@ addresses, and withdraw (build, sign locally, and broadcast a transfer).
 |---------------|------------------------------------|----------------------|----------|
 | `tbtc`        | Bitcoin testnet3                   | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
 | `tbtc4`       | Bitcoin testnet4 (BIP-94)          | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
+| `btc-signet`  | Bitcoin signet (BIP-325)           | bech32 `tb1…` (P2WPKH) | 8 (sat)  |
 | `eth-hoodi`   | Ethereum Hoodi (chain ID 560048)   | EIP-55 hex `0x…`     | 18 (wei) |
 | `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | EIP-55 hex `0x…`   | 18 (wei) |
 | `base-sepolia` | Base Sepolia (chain ID 84532)     | EIP-55 hex `0x…`     | 18 (wei) |

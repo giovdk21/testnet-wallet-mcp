@@ -17,19 +17,20 @@ import (
 type ID string
 
 const (
-	IDTBTC    ID = "tbtc"         // Bitcoin testnet3
-	IDTBTC4   ID = "tbtc4"        // Bitcoin testnet4 (BIP-94)
-	IDETH     ID = "eth-hoodi"    // Ethereum Hoodi, chain ID 560048
-	IDSOL     ID = "sol-testnet"  // Solana testnet (devnet selectable via config)
-	IDZEC     ID = "zec-testnet"  // Zcash testnet, transparent-only (ADR 0008)
-	IDETHSEP  ID = "eth-sepolia"  // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
-	IDBASESEP ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
+	IDTBTC      ID = "tbtc"         // Bitcoin testnet3
+	IDTBTC4     ID = "tbtc4"        // Bitcoin testnet4 (BIP-94)
+	IDETH       ID = "eth-hoodi"    // Ethereum Hoodi, chain ID 560048
+	IDSOL       ID = "sol-testnet"  // Solana testnet (devnet selectable via config)
+	IDZEC       ID = "zec-testnet"  // Zcash testnet, transparent-only (ADR 0008)
+	IDETHSEP    ID = "eth-sepolia"  // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
+	IDBASESEP   ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
+	IDBTCSIGNET ID = "btc-signet"   // Bitcoin signet (ADR 0010)
 )
 
 // Valid reports whether id is one of the known chain IDs.
 func (id ID) Valid() bool {
 	switch id {
-	case IDTBTC, IDTBTC4, IDETH, IDSOL, IDZEC, IDETHSEP, IDBASESEP:
+	case IDTBTC, IDTBTC4, IDETH, IDSOL, IDZEC, IDETHSEP, IDBASESEP, IDBTCSIGNET:
 		return true
 	}
 	return false

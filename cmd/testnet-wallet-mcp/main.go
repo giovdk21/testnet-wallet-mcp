@@ -1,7 +1,7 @@
 // Command testnet-wallet-mcp runs a local MCP server that exposes a simple
-// testnet-only crypto wallet (Bitcoin testnet3/testnet4, Ethereum Hoodi /
-// Sepolia / Base Sepolia, Solana testnet, Zcash testnet) to AI agents over
-// stdio.
+// testnet-only crypto wallet (Bitcoin testnet3/testnet4/signet, Ethereum
+// Hoodi / Sepolia / Base Sepolia, Solana testnet, Zcash testnet) to AI agents
+// over stdio.
 //
 // Subcommands:
 //
@@ -155,9 +155,9 @@ Usage:
   testnet-wallet-mcp --version                      print the version and exit
 
 Supported chains: tbtc (Bitcoin testnet3), tbtc4 (Bitcoin testnet4),
-eth-hoodi (Ethereum Hoodi), eth-sepolia (Ethereum Sepolia),
-base-sepolia (Base Sepolia), sol-testnet (Solana testnet),
-zec-testnet (Zcash testnet, transparent-only).
+btc-signet (Bitcoin signet), eth-hoodi (Ethereum Hoodi),
+eth-sepolia (Ethereum Sepolia), base-sepolia (Base Sepolia),
+sol-testnet (Solana testnet), zec-testnet (Zcash testnet, transparent-only).
 
 Flags (env fallback in parentheses):
   --data-dir          (TESTNET_WALLET_DATA_DIR, default ~/.testnet-wallet-mcp)

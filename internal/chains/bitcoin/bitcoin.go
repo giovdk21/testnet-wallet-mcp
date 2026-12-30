@@ -1,10 +1,11 @@
-// Package bitcoin implements the chains.Chain contract for Bitcoin testnet3
-// and testnet4 (BIP-94). One implementation, parameterized by network: both
-// use bech32 HRP "tb" (addresses tb1…), WIF version 0xEF, and native P2WPKH
-// (witness v0, 20-byte program) addresses. Chain data comes from the
-// mempool.space REST API (ADR 0006); keys are generated and transactions
-// signed locally (ADR 0004, ADR 0005) — only signed raw transactions ever
-// leave the process, and private key material never appears in errors.
+// Package bitcoin implements the chains.Chain contract for Bitcoin testnet3,
+// testnet4 (BIP-94), and signet (BIP-325, ADR 0010). One implementation,
+// parameterized by network: all three use bech32 HRP "tb" (addresses tb1…),
+// WIF version 0xEF, and native P2WPKH (witness v0, 20-byte program) addresses.
+// Chain data comes from the mempool.space REST API (ADR 0006); keys are
+// generated and transactions signed locally (ADR 0004, ADR 0005) — only
+// signed raw transactions ever leave the process, and private key material
+// never appears in errors.
 package bitcoin
 
 import (
@@ -29,9 +30,12 @@ const (
 	Testnet3 Network = iota
 	// Testnet4 is BIP-94 testnet4 (chain ID "tbtc4").
 	Testnet4
+	// Signet is the BIP-325 signet (chain ID "btc-signet", ADR 0010).
+	Signet
 )
 
-// hrp is the bech32 human-readable part shared by testnet3 and testnet4.
+// hrp is the bech32 human-readable part shared by testnet3, testnet4, and
+// signet.
 const hrp = "tb"
 
 // defaultMempoolBase is the mempool.space base URL used when
@@ -43,15 +47,15 @@ type chain struct {
 	network      Network
 	id           chains.ID
 	displayName  string
-	apiBase      string // <base>/testnet/api or <base>/testnet4/api
+	apiBase      string // <base>/testnet/api, <base>/testnet4/api, or <base>/signet/api
 	explorerBase string // <base>/testnet/tx/ or <base>/testnet4/tx/
 }
 
 // New returns a chains.Chain for the given network. An empty mempoolBaseURL
 // means "https://mempool.space"; the REST API bases are <base>/testnet/api
-// (testnet3) and <base>/testnet4/api (testnet4). New panics on an unknown
-// Network — a programming error, like chains.RegisterFactory panics on
-// duplicate IDs.
+// (testnet3), <base>/testnet4/api (testnet4), and <base>/signet/api (signet).
+// New panics on an unknown Network — a programming error, like
+// chains.RegisterFactory panics on duplicate IDs.
 func New(n Network, mempoolBaseURL string) chains.Chain {
 	base := strings.TrimRight(mempoolBaseURL, "/")
 	if base == "" {
@@ -69,6 +73,11 @@ func New(n Network, mempoolBaseURL string) chains.Chain {
 		c.displayName = "Bitcoin Testnet4"
 		c.apiBase = base + "/testnet4/api"
 		c.explorerBase = base + "/testnet4/tx/"
+	case Signet:
+		c.id = chains.IDBTCSIGNET
+		c.displayName = "Bitcoin Signet"
+		c.apiBase = base + "/signet/api"
+		c.explorerBase = base + "/signet/tx/"
 	default:
 		panic(fmt.Sprintf("bitcoin: unknown network %d", int(n)))
 	}
@@ -82,9 +91,12 @@ func init() {
 	chains.RegisterFactory(chains.IDTBTC4, func(cfg chains.Config) chains.Chain {
 		return New(Testnet4, cfg.MempoolBaseURL)
 	})
+	chains.RegisterFactory(chains.IDBTCSIGNET, func(cfg chains.Config) chains.Chain {
+		return New(Signet, cfg.MempoolBaseURL)
+	})
 }
 
-// ID returns the chain identifier ("tbtc" or "tbtc4").
+// ID returns the chain identifier ("tbtc", "tbtc4", or "btc-signet").
 func (c *chain) ID() chains.ID { return c.id }
 
 // DisplayName is the human-readable network name.
@@ -97,6 +109,10 @@ func (c *chain) Info() chains.ChainInfo {
 		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "testnet3", Currency: "TBTC", CurrencyName: "Testnet Bitcoin"}
 	case Testnet4:
 		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "testnet4", Currency: "TBTC", CurrencyName: "Testnet Bitcoin"}
+	case Signet:
+		// Signet has no official ticker; SBTC keeps it distinct from TBTC
+		// (ADR 0007, ADR 0010).
+		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "signet", Currency: "SBTC", CurrencyName: "Signet BTC"}
 	default:
 		return chains.ChainInfo{Blockchain: "Bitcoin", Network: "unknown", Currency: "TBTC", CurrencyName: "Bitcoin"}
 	}

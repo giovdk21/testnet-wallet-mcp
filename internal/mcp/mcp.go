@@ -130,14 +130,14 @@ func walletInfo(c chains.Chain, w *chains.Wallet) WalletInfo {
 // depositDetails returns the payment URI and one-line funding instructions
 // for a chain. The instructions name the blockchain, network, and
 // cryptocurrency explicitly (ADR 0007); the URI scheme is per chain family
-// (docs/design.md: bitcoin:<addr> for tbtc/tbtc4, ethereum:<addr> for the
-// EVM chains, plain <addr> for sol-testnet).
+// (docs/design.md: bitcoin:<addr> for the Bitcoin chains, ethereum:<addr>
+// for the EVM chains, plain <addr> for sol-testnet).
 func depositDetails(c chains.Chain, address string) (uri, instructions string) {
 	info := c.Info()
 	instructions = fmt.Sprintf("Send %s (%s) on %s %s to this address from a faucet or another %s wallet.",
 		info.CurrencyName, info.Currency, info.Blockchain, info.Network, info.Network)
 	switch c.ID() {
-	case chains.IDTBTC, chains.IDTBTC4:
+	case chains.IDTBTC, chains.IDTBTC4, chains.IDBTCSIGNET:
 		return "bitcoin:" + address, instructions
 	case chains.IDETH, chains.IDETHSEP, chains.IDBASESEP:
 		return "ethereum:" + address, instructions

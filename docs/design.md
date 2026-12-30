@@ -25,6 +25,7 @@ wallet to an AI agent. Supported chains (hard-coded registry, ADR 0002):
 |---------------|------------------------|------------|-----------------------|----------|------------------------------|
 | `tbtc`        | Bitcoin testnet3       | secp256k1  | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet/api` |
 | `tbtc4`       | Bitcoin testnet4 (BIP-94) | secp256k1 | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/testnet4/api` |
+| `btc-signet`  | Bitcoin signet (BIP-325) | secp256k1 | bech32 P2WPKH `tb1…`  | 8 (sat)  | mempool.space `/signet/api` |
 | `eth-hoodi`   | Ethereum Hoodi (chain ID 560048) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
 | `eth-sepolia` | Ethereum Sepolia (chain ID 11155111) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Routescan (Etherscan-compatible) |
 | `base-sepolia` | Base Sepolia (chain ID 84532) | secp256k1 | EIP-55 hex `0x…` | 18 (wei) | public JSON-RPC + Blockscout v2 |
@@ -42,7 +43,7 @@ outside the stdlib.
 cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), --version, help
 cmd/dep-age-gate/                  supply-chain gate (copied from git-broker-mcp)
 internal/chains/                   Chain interface, registry, Wallet/Tx types, amount math
-internal/chains/bitcoin/           testnet3 + testnet4 (one implementation, network parameter)
+internal/chains/bitcoin/           testnet3 + testnet4 + signet (one implementation, network parameter)
 internal/chains/ethereum/          Hoodi + Sepolia + Base Sepolia (one implementation, network parameter, ADR 0009)
 internal/chains/solana/            testnet (devnet via config)
 internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
@@ -71,6 +72,7 @@ const (
     IDZEC   ID = "zec-testnet" // Zcash testnet, transparent-only (ADR 0008)
     IDETHSEP ID = "eth-sepolia"   // Ethereum Sepolia, chain ID 11155111 (ADR 0009)
     IDBASESEP ID = "base-sepolia" // Base Sepolia, chain ID 84532 (ADR 0009)
+    IDBTCSIGNET ID = "btc-signet" // Bitcoin signet (ADR 0010)
 )
 
 // Wallet is one stored wallet: a single random private key + its address.

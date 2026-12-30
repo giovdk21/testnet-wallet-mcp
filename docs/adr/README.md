@@ -20,3 +20,4 @@ the index.
 | [0007](0007-mcp-chain-metadata.md) | MCP outputs state blockchain, network, and cryptocurrency explicitly | accepted |
 | [0008](0008-zcash-testnet-transparent.md) | Zcash testnet support, transparent-only | accepted |
 | [0009](0009-evm-testnets-sepolia-base-sepolia.md) | EVM testnet expansion: Sepolia and Base Sepolia, parameterized ethereum package | accepted |
+| [0010](0010-bitcoin-signet.md) | Bitcoin signet support | accepted |

@@ -840,6 +840,7 @@ func TestRegistry(t *testing.T) {
 	}{
 		{chains.IDTBTC, srv.URL + "/testnet/api", srv.URL + "/testnet/tx/"},
 		{chains.IDTBTC4, srv.URL + "/testnet4/api", srv.URL + "/testnet4/tx/"},
+		{chains.IDBTCSIGNET, srv.URL + "/signet/api", srv.URL + "/signet/tx/"},
 	} {
 		c, err := chains.Get(tc.id, chains.Config{MempoolBaseURL: srv.URL})
 		if err != nil {
@@ -877,5 +878,68 @@ func TestRegistry(t *testing.T) {
 	}
 	if got := c4.ExplorerTxURL("abc"); got != "https://mempool.space/testnet4/tx/abc" {
 		t.Errorf("default testnet4 explorer URL = %q", got)
+	}
+}
+
+// TestSignetMetadata checks the signet chain's static metadata (ADR 0010):
+// registry ID, display name, ADR 0007 chain info, and that addresses derive
+// with the shared testnet HRP "tb".
+func TestSignetMetadata(t *testing.T) {
+	c := New(Signet, "")
+	if c.ID() != chains.IDBTCSIGNET {
+		t.Errorf("ID() = %q, want %q", c.ID(), chains.IDBTCSIGNET)
+	}
+	if c.DisplayName() != "Bitcoin Signet" {
+		t.Errorf("DisplayName() = %q", c.DisplayName())
+	}
+	want := chains.ChainInfo{Blockchain: "Bitcoin", Network: "signet", Currency: "SBTC", CurrencyName: "Signet BTC"}
+	if got := c.Info(); got != want {
+		t.Errorf("Info() = %+v, want %+v", got, want)
+	}
+	if c.Decimals() != 8 {
+		t.Errorf("Decimals() = %d, want 8", c.Decimals())
+	}
+	if got := c.ExplorerTxURL("abc"); got != "https://mempool.space/signet/tx/abc" {
+		t.Errorf("ExplorerTxURL = %q", got)
+	}
+
+	// Address derivation is shared with testnet3/4: same key, same tb1… address.
+	w, err := c.NewWallet("signet")
+	if err != nil {
+		t.Fatalf("NewWallet: %v", err)
+	}
+	if !strings.HasPrefix(w.Address, "tb1") {
+		t.Errorf("signet address %q does not start with tb1", w.Address)
+	}
+	if w.Chain != chains.IDBTCSIGNET {
+		t.Errorf("wallet Chain = %q, want %q", w.Chain, chains.IDBTCSIGNET)
+	}
+	if err := c.ValidateAddress(w.Address); err != nil {
+		t.Errorf("ValidateAddress(%q): %v", w.Address, err)
+	}
+}
+
+// TestBalanceSignetPath checks that signet uses the /signet/api path
+// (ADR 0010), mirroring TestBalanceTestnet4Path.
+func TestBalanceSignetPath(t *testing.T) {
+	var log requestLog
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		log.add(r)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"chain_stats":{"funded_txo_sum":1000,"spent_txo_sum":250}}`)
+	}))
+	defer srv.Close()
+
+	c := New(Signet, srv.URL)
+	addr := testWallet(t, c.(*chain), testPrivKey1).Address
+	got, err := c.Balance(context.Background(), addr)
+	if err != nil {
+		t.Fatalf("Balance: %v", err)
+	}
+	if got != "750" {
+		t.Errorf("Balance = %q, want %q", got, "750")
+	}
+	if !log.contains("GET /signet/api/address/" + addr) {
+		t.Errorf("signet must use /signet/api; got %v", log.reqs)
 	}
 }
