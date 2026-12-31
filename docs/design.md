@@ -43,7 +43,9 @@ outside the stdlib.
 ## Package layout
 
 ```
-cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), --version, help
+cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), cli, --version, help
+cmd/testnet-wallet-mcp/flags.go    endpoint/data-dir flags shared by serve and cli
+cmd/testnet-wallet-mcp/cli.go      cli subcommand dispatch and flag parsing
 cmd/dep-age-gate/                  supply-chain gate (copied from git-broker-mcp)
 internal/chains/                   Chain interface, registry, Wallet/Tx types, amount math
 internal/chains/bitcoin/           testnet3 + testnet4 + signet (one implementation, network parameter)
@@ -54,14 +56,19 @@ internal/chains/litecoin/           testnet, P2WPKH bech32 tltc (ADR 0011)
 internal/chains/dogecoin/           testnet, legacy P2PKH (ADR 0012)
 internal/encoding/                 base58/check, bech32/m, WIF, hash160, EIP-55, RLP, hex
 internal/rpc/                      minimal JSON-RPC 2.0 + GET-JSON HTTPS helpers (stdlib only)
-internal/wallet/                   store: load/save wallets.json, CRUD, atomic writes
-internal/mcp/                      MCP server construction + tool handlers
+internal/wallet/                   store: load/save wallets.json, CRUD, atomic writes, write-path file lock
+internal/walletops/                the six wallet use cases shared by both front ends (validation + output shaping)
+internal/mcp/                      MCP server construction + thin tool handlers over walletops
+internal/cli/                      human-facing CLI front end over walletops (text/--json output, withdraw confirmation)
 ```
 
-Dependency direction: `cmd` → `internal/mcp` → `internal/wallet` +
-`internal/chains` (+ chain packages registered via `init`) → `internal/rpc`,
+Dependency direction: `cmd` → `internal/mcp` + `internal/cli` →
+`internal/walletops` → `internal/wallet` + `internal/chains`
+(+ chain packages registered via `init`) → `internal/rpc`,
 `internal/encoding`. Chain packages import `internal/chains` and register
-themselves; `internal/chains` never imports chain packages.
+themselves; `internal/chains` never imports chain packages. Both front ends
+(MCP tools and CLI) delegate all validation and output shaping to
+`internal/walletops`, so they cannot diverge.
 
 ## Core contract — `internal/chains`
 
@@ -186,6 +193,38 @@ Rules for tool handlers:
 - `deposit` returns: address, a payment URI (`bitcoin:<addr>`,
   `ethereum:<addr>`, `<addr>` for solana) and a one-line instruction string.
 
+The handlers in `internal/mcp/tools.go` are thin wrappers: all validation
+and output shaping lives in `internal/walletops` (the six use cases —
+list, create, balance, transactions, deposit, withdraw — plus
+`PreviewWithdraw` for confirmation echoes), which the CLI front end calls
+too. The MCP input structs and tool descriptions stay in `internal/mcp`;
+the output structs live in `internal/walletops` (aliased in `internal/mcp`).
+
+## CLI — `internal/cli` + `cmd/testnet-wallet-mcp/cli.go`
+
+`testnet-wallet-mcp cli <list|create|balance|txs|deposit|withdraw>` drives
+the same wallet directly as a human, with no LLM involved. It reuses
+`internal/walletops` unchanged, so CLI and MCP behavior cannot diverge.
+
+- Output: human-readable text by default; `--json` emits the same output
+  structs as the MCP tools (ADR 0007 metadata included). Results go to
+  stdout; prompts and errors go to stderr, so `--json` keeps stdout
+  machine-clean.
+- Amounts are entered in display units (like the MCP boundary) and shown
+  with base units alongside.
+- The chain ID / wallet ID may be a leading positional argument or a flag
+  (`--chain` / `--wallet`); endpoint flags are the same as `serve`
+  (registered once in `cmd/testnet-wallet-mcp/flags.go`).
+- `cli withdraw` echoes the validated operation (from, to, amount in
+  display and base units, chain metadata) to stderr and requires typing
+  `yes` on stdin before anything is signed or broadcast, unless `--yes`
+  is passed. The echo uses `walletops.PreviewWithdraw`, the same
+  validation path as the send itself. ADR 0003's no-confirmation stance
+  was for the trusted MCP client; a human CLI has typo/copy-paste risks.
+- Private keys are never printed: every printed struct comes from
+  `internal/walletops` and has no key field by construction (ADR 0003).
+- Exit codes: 0 success, 1 operation error, 2 usage error.
+
 ## Store — `internal/wallet`
 
 ```go
@@ -198,6 +237,20 @@ func (s *Store) Get(id string) (*chains.Wallet, error)
 
 File format: `{"version": 1, "wallets": [...]}`. Writes are atomic
 (write tmp in same dir, rename). The store never logs key material.
+
+Cross-process writes: `Add` (the only write path) takes an exclusive lock
+on a persistent sidecar file (`wallets.json.lock`) and re-reads the store
+file under the lock before merging and writing, so the MCP server and CLI
+processes can share one data directory without losing each other's
+wallets. The lock is stdlib-only and build-tagged per platform
+(`syscall.Flock` on linux/darwin/BSD/illumos, `LockFileEx` via kernel32
+lazy DLL on Windows; see `internal/wallet/lock*.go`) — no new dependencies
+(ADR 0004). The lock is kernel-held and released on process death, so a
+crash leaves no stale lock; the sidecar file itself is never deleted
+(unlinking a lock file breaks mutual exclusion). Reads (`List`/`Get`)
+never lock: they serve the in-memory snapshot loaded at `Open`, so a
+long-running process sees wallets added by other processes only after a
+restart (short-lived CLI invocations always read fresh state).
 
 ## HTTP helpers — `internal/rpc`
 
@@ -221,7 +274,8 @@ configurable base URLs (flags/env, see ADR 0006).
 
 ## Configuration
 
-Flags on `serve` (env fallbacks in parentheses):
+Flags on `serve` and on every `cli` subcommand (env fallbacks in
+parentheses; registered once in `cmd/testnet-wallet-mcp/flags.go`):
 
 - `--data-dir` (`TESTNET_WALLET_DATA_DIR`, default `~/.testnet-wallet-mcp`)
 - `--mempool-url` (`MEMPOOL_URL`, default `https://mempool.space`) — testnet3

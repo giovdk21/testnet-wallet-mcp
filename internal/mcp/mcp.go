@@ -2,14 +2,15 @@
 // table): a local, testnet-only crypto wallet exposed to AI agents over
 // stdio. Amounts cross the MCP boundary in DISPLAY units (decimal strings)
 // and are converted with chains.ParseAmount/chains.FormatAmount and the
-// chain's Decimals(). No tool output, log line, or error ever contains
-// private key material (ADR 0003): the output structs below do not even
-// have a field for it.
+// chain's Decimals().
 //
 // Tool errors are returned as ordinary Go errors from the handlers; the
 // go-sdk's AddTool wrapper converts them into IsError CallToolResults so
 // the client LLM can see and self-correct (same pattern as the reference
-// project git-broker-mcp).
+// project git-broker-mcp). All validation and output shaping is delegated
+// to internal/walletops, shared with the human-facing CLI (internal/cli);
+// no tool output, log line, or error ever contains private key material
+// (ADR 0003): the output structs do not even have a field for it.
 package mcp
 
 import (
@@ -20,6 +21,7 @@ import (
 
 	"github.com/giovdk21/testnet-wallet-mcp/internal/chains"
 	"github.com/giovdk21/testnet-wallet-mcp/internal/wallet"
+	"github.com/giovdk21/testnet-wallet-mcp/internal/walletops"
 )
 
 // Deps carries everything the tool handlers need.
@@ -33,12 +35,11 @@ type Deps struct {
 	ChainGetter func(id chains.ID) (chains.Chain, error)
 }
 
-// chain resolves id via ChainGetter when set, else the default registry.
-func (d *Deps) chain(id chains.ID) (chains.Chain, error) {
-	if d.ChainGetter != nil {
-		return d.ChainGetter(id)
-	}
-	return chains.Get(id, d.Config)
+// ops builds the shared walletops view of these deps: the tool handlers
+// delegate all validation and output shaping to internal/walletops, which
+// the human-facing CLI (internal/cli) uses too.
+func (d *Deps) ops() *walletops.Deps {
+	return &walletops.Deps{Store: d.Store, Config: d.Config, ChainGetter: d.ChainGetter}
 }
 
 // NewServer builds the MCP server ("testnet-wallet-mcp") with all six
@@ -96,58 +97,4 @@ func chainListDescription(d *Deps) string {
 		return "tbtc = Bitcoin testnet3 (TBTC); tbtc4 = Bitcoin testnet4 (TBTC); eth-hoodi = Ethereum Hoodi (ETH); sol-testnet = Solana testnet (SOL)"
 	}
 	return strings.Join(parts, "; ")
-}
-
-// unknownChainErr builds the short human-readable tool error for an
-// unresolvable chain ID.
-func unknownChainErr(id chains.ID) error {
-	supported := chains.IDStrings()
-	if len(supported) == 0 {
-		return fmt.Errorf("unknown chain %q", string(id))
-	}
-	return fmt.Errorf("unknown chain %q (supported: %s)", string(id), strings.Join(supported, ", "))
-}
-
-// walletInfo builds the public view of a wallet shared by list_wallets and
-// create_wallet. It deliberately has no field for the private key: key
-// material never crosses the MCP boundary (ADR 0003). Blockchain, network,
-// and cryptocurrency metadata is included per ADR 0007.
-func walletInfo(c chains.Chain, w *chains.Wallet) WalletInfo {
-	meta := c.Info()
-	return WalletInfo{
-		ID:           w.ID,
-		Chain:        string(w.Chain),
-		ChainName:    c.DisplayName(),
-		Blockchain:   meta.Blockchain,
-		Network:      meta.Network,
-		Currency:     meta.Currency,
-		CurrencyName: meta.CurrencyName,
-		Label:        w.Label,
-		Address:      w.Address,
-	}
-}
-
-// depositDetails returns the payment URI and one-line funding instructions
-// for a chain. The instructions name the blockchain, network, and
-// cryptocurrency explicitly (ADR 0007); the URI scheme is per chain family
-// (docs/design.md: bitcoin:<addr> for the Bitcoin chains, ethereum:<addr>
-// for the EVM chains, plain <addr> for sol-testnet).
-func depositDetails(c chains.Chain, address string) (uri, instructions string) {
-	info := c.Info()
-	instructions = fmt.Sprintf("Send %s (%s) on %s %s to this address from a faucet or another %s wallet.",
-		info.CurrencyName, info.Currency, info.Blockchain, info.Network, info.Network)
-	switch c.ID() {
-	case chains.IDTBTC, chains.IDTBTC4, chains.IDBTCSIGNET:
-		return "bitcoin:" + address, instructions
-	case chains.IDETH, chains.IDETHSEP, chains.IDBASESEP:
-		return "ethereum:" + address, instructions
-	case chains.IDZEC:
-		return "zcash:" + address, instructions // ZIP-321 payment URI scheme
-	case chains.IDLTC:
-		return "litecoin:" + address, instructions
-	case chains.IDDOGE:
-		return "dogecoin:" + address, instructions
-	default:
-		return address, instructions
-	}
 }

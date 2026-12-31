@@ -2,6 +2,12 @@
 // single JSON file (wallets.json) inside a 0700 data directory, with atomic
 // writes (tmp file + rename) and 0600 file permissions. The store never
 // logs key material.
+//
+// Writes (Add) additionally take an exclusive cross-process lock on a
+// persistent sidecar file and re-read the store under it, so the MCP server
+// and cli processes can share one data directory without losing each
+// other's wallets (see lock.go). Reads serve the in-memory snapshot from
+// Open and never lock.
 package wallet
 
 import (
@@ -75,9 +81,27 @@ func Open(path string) (*Store, error) {
 // + 1), sets CreatedAt when zero, appends w, and saves atomically (tmp file
 // in the same directory with mode 0600, then rename). On a save failure the
 // wallet is not kept in memory either.
+//
+// Add is the store's only write path and the only place the cross-process
+// lock is taken (see lock.go): under the exclusive lock the file is
+// re-read first, so a wallet added by another process (the MCP server or a
+// cli invocation) between this process's Open and its Add is merged in
+// rather than silently overwritten. The lock is held for one
+// read-merge-write cycle only.
 func (s *Store) Add(w *chains.Wallet) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	unlock, err := lockStore(s.path)
+	if err != nil {
+		return fmt.Errorf("wallet: lock store: %w", err)
+	}
+	defer unlock()
+
+	if err := s.reloadLocked(); err != nil {
+		return fmt.Errorf("wallet: reload before add: %w", err)
+	}
+
 	w.ID = s.nextIDLocked(w.Chain)
 	if w.CreatedAt.IsZero() {
 		w.CreatedAt = time.Now().UTC()
@@ -86,6 +110,34 @@ func (s *Store) Add(w *chains.Wallet) error {
 	if err := s.saveLocked(); err != nil {
 		s.wallets = s.wallets[:len(s.wallets)-1]
 		return err
+	}
+	return nil
+}
+
+// reloadLocked re-reads the store file from disk into s.wallets, picking up
+// wallets written by other processes since Open (or since this process's
+// last Add). A missing file means an empty store (same semantics as Open);
+// a corrupt or unsupported file is an error, never silently overwritten.
+// Callers must hold s.mu and the cross-process write lock.
+func (s *Store) reloadLocked() error {
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			s.wallets = []*chains.Wallet{}
+			return nil
+		}
+		return fmt.Errorf("wallet: read %s: %w", s.path, err)
+	}
+	var f fileFormat
+	if err := json.Unmarshal(data, &f); err != nil {
+		return fmt.Errorf("wallet: parse %s: %w", s.path, err)
+	}
+	if f.Version != fileVersion {
+		return fmt.Errorf("wallet: %s: unsupported version %d (want %d)", s.path, f.Version, fileVersion)
+	}
+	s.wallets = f.Wallets
+	if s.wallets == nil {
+		s.wallets = []*chains.Wallet{}
 	}
 	return nil
 }

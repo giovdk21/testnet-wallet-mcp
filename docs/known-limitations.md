@@ -56,9 +56,17 @@ agents know the boundaries before relying on them.
   today: LTC via SoChain v3 LTCTEST (the default); DOGE reads need a
   reachable electrs-doge instance (the qed.me default was down at
   implementation time — network ops fail loudly at the genesis check).
-- **Single-process store**: `wallets.json` is guarded by an in-process
-  mutex and atomic renames; running two server instances against the same
-  data directory concurrently is not supported.
+- **Store writes are cross-process safe; reads are snapshots.** `Add`
+  (the only write path) takes an exclusive lock on the persistent
+  `wallets.json.lock` sidecar and re-reads the store under it, so the MCP
+  server and `cli` processes can share one data directory without losing
+  each other's wallets (verified with concurrent processes). Reads
+  (`List`/`Get`) never lock and serve the in-memory snapshot from
+  `Open`: a **long-running** MCP server sees wallets created by the CLI
+  only after a restart (short-lived CLI invocations always read fresh
+  state). The lock is stdlib-only (`internal/wallet/lock*.go`); on
+  platforms without stdlib file locking (not release targets) it is a
+  documented no-op.
 
 ## Planned scope (chains under consideration, not yet implemented)
 

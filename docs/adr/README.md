@@ -23,3 +23,4 @@ the index.
 | [0010](0010-bitcoin-signet.md) | Bitcoin signet support | accepted |
 | [0011](0011-litecoin-testnet.md) | Litecoin testnet support | accepted |
 | [0012](0012-dogecoin-testnet.md) | Dogecoin testnet support | accepted |
+| [0013](0013-cli-and-store-locking.md) | Human-facing `cli` subcommand; store writes locked cross-process, reads are snapshots | accepted |

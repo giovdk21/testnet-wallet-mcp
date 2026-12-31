@@ -47,13 +47,26 @@ func TestOpenCreateReload(t *testing.T) {
 		t.Fatal("CreatedAt not set by Add")
 	}
 
-	// No tmp files left behind by the atomic writes.
+	// No tmp files left behind by the atomic writes. The persistent lock
+	// sidecar (wallets.json.lock) is expected next to the store file.
 	entries, err := os.ReadDir(filepath.Dir(path))
 	if err != nil {
 		t.Fatalf("ReadDir: %v", err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "wallets.json" {
-		t.Fatalf("unexpected dir entries after Adds: %v", entries)
+	names := map[string]bool{}
+	for _, e := range entries {
+		names[e.Name()] = true
+	}
+	if !names["wallets.json"] {
+		t.Errorf("wallets.json missing after Adds: %v", entries)
+	}
+	if !names["wallets.json.lock"] {
+		t.Errorf("lock sidecar missing after Adds: %v", entries)
+	}
+	for n := range names {
+		if strings.HasPrefix(n, ".wallets-") && strings.HasSuffix(n, ".tmp") {
+			t.Errorf("tmp file left behind: %s", n)
+		}
 	}
 
 	// Reload: full round-trip.

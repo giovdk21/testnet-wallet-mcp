@@ -103,6 +103,36 @@ Wallet creation and address derivation are fully offline; balance, history,
 and withdraw need internet access. Signing always happens locally — only
 signed raw transactions leave the machine.
 
+## CLI — drive the wallet directly as a human
+
+The same wallet is available without an LLM via the `cli` subcommand. It
+shares the store, the chain registry, and all validation with the MCP tools
+(both front ends call `internal/walletops`, so they cannot diverge):
+
+```sh
+testnet-wallet-mcp cli list                       # all wallets (+ metadata per ADR 0007)
+testnet-wallet-mcp cli list --balance             # include on-chain balances (network)
+testnet-wallet-mcp cli create tbtc4 --label save  # new wallet (offline)
+testnet-wallet-mcp cli balance tbtc4-1            # confirmed balance (network)
+testnet-wallet-mcp cli txs tbtc4-1 --limit 20     # history (network)
+testnet-wallet-mcp cli deposit tbtc4-1            # address + payment URI + instructions
+testnet-wallet-mcp cli withdraw tbtc4-1 --to <addr> --amount 0.001
+```
+
+- Amounts are in **display units** of the wallet's currency (e.g. `0.001`);
+  outputs show display and base units and state blockchain, network, and
+  cryptocurrency explicitly (ADR 0007).
+- `--json` on any command emits the same output structs as the MCP tools.
+- `withdraw` echoes the validated operation (from, to, amount, chain) and
+  requires typing `yes` before anything is signed or broadcast; `--yes`
+  skips the prompt. ADR 0003's no-confirmation stance was for the trusted
+  MCP client — a human CLI gets the echo because of typo/copy-paste risk.
+- Private keys are never printed. The endpoint flags are the same as
+  `serve` (table above); `cli help` shows the full usage.
+- The CLI and a running MCP server can share the same data directory
+  safely: writes take a cross-process file lock and re-read the store
+  under it (see `docs/known-limitations.md` for the read-snapshot caveat).
+
 ## Project conventions
 
 The structure mirrors [git-broker-mcp](https://github.com/giovdk21/git-broker-mcp):
