@@ -8,10 +8,11 @@ import (
 	"github.com/giovdk21/testnet-wallet-mcp/internal/chains"
 )
 
-// endpointFlags holds the flag pointers shared by the serve and cli
-// subcommands: the data directory and every chain endpoint override (env
-// fallbacks in parentheses, see docs/design.md). Registering them in one
-// place keeps both front ends configurable identically.
+// endpointFlags holds the flag pointers shared by the MCP server (no
+// subcommand) and the cli subcommand: the data directory and every chain
+// endpoint override (env fallbacks in parentheses, see docs/design.md).
+// Registering them in one place keeps both front ends configurable
+// identically.
 type endpointFlags struct {
 	dataDir                *string
 	mempoolURL             *string

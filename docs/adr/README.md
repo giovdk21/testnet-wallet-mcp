@@ -24,3 +24,4 @@ the index.
 | [0011](0011-litecoin-testnet.md) | Litecoin testnet support | accepted |
 | [0012](0012-dogecoin-testnet.md) | Dogecoin testnet support | accepted |
 | [0013](0013-cli-and-store-locking.md) | Human-facing `cli` subcommand; store writes locked cross-process, reads are snapshots | accepted |
+| [0014](0014-no-serve-subcommand.md) | Bare binary is the MCP stdio server; no `serve` subcommand | accepted |

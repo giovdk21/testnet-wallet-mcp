@@ -185,7 +185,7 @@ chain) and requires typing 'yes' unless --yes is given. Private keys are
 never printed. TESTNET ONLY (ADR 0002); plaintext keys in the data dir
 (ADR 0003).
 
-Endpoint flags (env fallback in parentheses), same as serve:
+Endpoint flags (env fallback in parentheses), same as the MCP server:
   --data-dir          (TESTNET_WALLET_DATA_DIR, default ~/.testnet-wallet-mcp)
   --mempool-url       (MEMPOOL_URL, default https://mempool.space)
   --eth-rpc-url       (ETH_RPC_URL)

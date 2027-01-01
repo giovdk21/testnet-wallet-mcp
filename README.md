@@ -69,20 +69,20 @@ go run ./cmd/dep-age-gate        # supply-chain gate: deps must be >= 14 days ol
 
 ## Usage
 
-The server speaks MCP over **stdio**. Example client configuration:
+The server speaks MCP over **stdio**; the binary is the server itself — no
+subcommand (flags, when needed, go in `args`). Example client configuration:
 
 ```json
 {
   "mcpServers": {
     "testnet-wallet": {
-      "command": "/absolute/path/to/testnet-wallet-mcp",
-      "args": ["serve"]
+      "command": "/absolute/path/to/testnet-wallet-mcp"
     }
   }
 }
 ```
 
-`serve` flags (env fallbacks):
+Server flags (env fallbacks):
 
 | Flag | Env | Default |
 |---|---|---|
@@ -127,8 +127,8 @@ testnet-wallet-mcp cli withdraw tbtc4-1 --to <addr> --amount 0.001
   requires typing `yes` before anything is signed or broadcast; `--yes`
   skips the prompt. ADR 0003's no-confirmation stance was for the trusted
   MCP client — a human CLI gets the echo because of typo/copy-paste risk.
-- Private keys are never printed. The endpoint flags are the same as
-  `serve` (table above); `cli help` shows the full usage.
+- Private keys are never printed. The endpoint flags are the same as the
+  server's (table above); `cli help` shows the full usage.
 - The CLI and a running MCP server can share the same data directory
   safely: writes take a cross-process file lock and re-read the store
   under it (see `docs/known-limitations.md` for the read-snapshot caveat).
