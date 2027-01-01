@@ -4,9 +4,9 @@
 // testnet, Dogecoin testnet) to AI agents over stdio, and offers the same
 // wallet directly to a human via the cli subcommand.
 //
-// Subcommands:
+// Invocation:
 //
-//	testnet-wallet-mcp serve [--data-dir dir] [...]   (default; stdio MCP server)
+//	testnet-wallet-mcp [--data-dir dir] [...]         (stdio MCP server; no subcommand)
 //	testnet-wallet-mcp cli <list|create|balance|txs|deposit|withdraw> [...]
 //	                                                     (human-facing CLI)
 //	testnet-wallet-mcp help                            (top-level usage)
@@ -57,22 +57,20 @@ func run(args []string) int {
 		case "--version", "-version", "version":
 			fmt.Printf("testnet-wallet-mcp %s\n", Version)
 			return 0
+		case "cli":
+			return runCLI(args[1:], os.Stdout, os.Stderr, os.Stdin)
+		}
+		if args[0] != "" && args[0][0] != '-' {
+			if args[0] == "serve" {
+				fmt.Fprintln(os.Stderr, `unknown subcommand "serve": the MCP server runs with no subcommand — just invoke testnet-wallet-mcp (see help)`)
+				return 2
+			}
+			fmt.Fprintf(os.Stderr, "unknown subcommand %q (want: cli, help)\n", args[0])
+			return 2
 		}
 	}
-	cmd := "serve"
-	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
-		cmd = args[0]
-		args = args[1:]
-	}
-	switch cmd {
-	case "serve":
-		return runServe(args)
-	case "cli":
-		return runCLI(args, os.Stdout, os.Stderr, os.Stdin)
-	default:
-		fmt.Fprintf(os.Stderr, "unknown subcommand %q (want: serve, cli, help)\n", cmd)
-		return 2
-	}
+	// No subcommand (flags only, or none): run the MCP server over stdio.
+	return runServer(args)
 }
 
 // envOr returns the value of the environment variable key when set and
@@ -84,16 +82,20 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-// runServe runs the MCP server over stdio until SIGINT/SIGTERM. The stdio
+// runServer runs the MCP server over stdio until SIGINT/SIGTERM. The stdio
 // transport owns stdout, so all logging goes to stderr.
-func runServe(args []string) int {
-	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+func runServer(args []string) int {
+	flags := flag.NewFlagSet("testnet-wallet-mcp", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	ef := addEndpointFlags(flags)
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+	if flags.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "testnet-wallet-mcp: unexpected argument %q after flags — subcommands come first (testnet-wallet-mcp cli <command> ...); see help\n", flags.Arg(0))
 		return 2
 	}
 
@@ -114,7 +116,7 @@ func runServe(args []string) int {
 	fmt.Fprintf(os.Stderr, "testnet-wallet-mcp %s: serving MCP over stdio (wallets: %s)\n",
 		Version, filepath.Join(*ef.dataDir, "wallets.json"))
 	if err := srv.Run(ctx, &gomcp.StdioTransport{}); err != nil {
-		fmt.Fprintf(os.Stderr, "testnet-wallet-mcp: serve: %v\n", err)
+		fmt.Fprintf(os.Stderr, "testnet-wallet-mcp: %v\n", err)
 		return 1
 	}
 	return 0
@@ -124,11 +126,11 @@ const usage = `testnet-wallet-mcp — local MCP server exposing a testnet-only c
 plus a cli subcommand to drive the same wallet directly as a human.
 
 Usage:
-  testnet-wallet-mcp [serve] [--data-dir <dir>] [--mempool-url <url>]
+  testnet-wallet-mcp [--data-dir <dir>] [--mempool-url <url>]
                      [--eth-rpc-url <url>] [--eth-explorer-api <url>] [--sol-rpc-url <url>] [--zec-api-url <url>] [--ltc-api-url <url>] [--doge-api-url <url>]
                      [--eth-sepolia-rpc-url <url>] [--eth-sepolia-history-api <url>]
                      [--base-sepolia-rpc-url <url>] [--base-sepolia-explorer-api <url>]
-                                                     run the MCP server over stdio (serve is the default)
+                                                     run the MCP server over stdio (no subcommand)
   testnet-wallet-mcp cli <list|create|balance|txs|deposit|withdraw> [...]
                                                      drive the wallet directly as a human (see: cli help)
   testnet-wallet-mcp help                           show this help

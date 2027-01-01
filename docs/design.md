@@ -43,8 +43,8 @@ outside the stdlib.
 ## Package layout
 
 ```
-cmd/testnet-wallet-mcp/main.go     entrypoint: serve (default, stdio), cli, --version, help
-cmd/testnet-wallet-mcp/flags.go    endpoint/data-dir flags shared by serve and cli
+cmd/testnet-wallet-mcp/main.go     entrypoint: stdio MCP server (no subcommand), cli, --version, help
+cmd/testnet-wallet-mcp/flags.go    endpoint/data-dir flags shared by the server and cli
 cmd/testnet-wallet-mcp/cli.go      cli subcommand dispatch and flag parsing
 cmd/dep-age-gate/                  supply-chain gate (copied from git-broker-mcp)
 internal/chains/                   Chain interface, registry, Wallet/Tx types, amount math
@@ -213,7 +213,7 @@ the same wallet directly as a human, with no LLM involved. It reuses
 - Amounts are entered in display units (like the MCP boundary) and shown
   with base units alongside.
 - The chain ID / wallet ID may be a leading positional argument or a flag
-  (`--chain` / `--wallet`); endpoint flags are the same as `serve`
+  (`--chain` / `--wallet`); endpoint flags are the same as the server's
   (registered once in `cmd/testnet-wallet-mcp/flags.go`).
 - `cli withdraw` echoes the validated operation (from, to, amount in
   display and base units, chain metadata) to stderr and requires typing
@@ -274,8 +274,9 @@ configurable base URLs (flags/env, see ADR 0006).
 
 ## Configuration
 
-Flags on `serve` and on every `cli` subcommand (env fallbacks in
-parentheses; registered once in `cmd/testnet-wallet-mcp/flags.go`):
+Flags on the bare binary (the MCP server) and on every `cli` subcommand
+(env fallbacks in parentheses; registered once in
+`cmd/testnet-wallet-mcp/flags.go`):
 
 - `--data-dir` (`TESTNET_WALLET_DATA_DIR`, default `~/.testnet-wallet-mcp`)
 - `--mempool-url` (`MEMPOOL_URL`, default `https://mempool.space`) — testnet3
